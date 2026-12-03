@@ -1,0 +1,25 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.62.0/config-schema.json",
+  // Receives mail for @vectorbench.ai from Cloudflare Email Routing, keeps it
+  // in D1 (the mailbox) and forwards a copy to FORWARD_TO. No public routes:
+  // read it with `npm run mail` from the repo root.
+  "name": "vectorbench-mail",
+  "account_id": "cb8514eb0aef12522c8f46ebc8b6262c",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-20",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    // Must be a verified destination address in Email Routing.
+    "FORWARD_TO": "you@example.com"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vectorbench-mail",
+      "database_id": "36522da4-f3a9-4105-ab4b-0f939275d432",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": { "enabled": true }
+}

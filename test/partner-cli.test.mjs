@@ -1,0 +1,36 @@
+// `npm run partner` (scripts/partner.mjs): what it would ask, for a model we
+// list and for one we don't. Dry runs only, so nothing here needs Docker.
+
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+import { prompts } from '../bench.config.mjs';
+
+const PARTNER = new URL('../scripts/partner.mjs', import.meta.url).pathname;
+const partner = (args, env = {}) => spawnSync(process.execPath, [PARTNER, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
+
+test('a listed model is asked every prompt, on the key of its own API', () => {
+  const run = partner(['--model', 'gpt-6.2-astra', '--dry-run'], { OPENAI_API_KEY: 'x' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /billed to your OPENAI_API_KEY/);
+  assert.match(run.stdout, new RegExp(`${prompts.length} runs to make`));
+  for (const { id } of prompts) assert.match(run.stdout, new RegExp(`GPT-6\\.2 Astra\\s+${id}\\n`));
+});
+
+test('a model we do not list runs once it says whose API and what effort', () => {
+  const bare = partner(['--model', 'nova-9', '--dry-run']);
+  assert.equal(bare.status, 1);
+  assert.match(bare.stderr, /isn't in bench\.config\.mjs.*--via/s);
+  assert.match(partner(['--model', 'nova-9', '--via', 'xai', '--dry-run']).stderr, /--effort/);
+
+  const run = partner(['--model', 'nova-9', '--via', 'xai', '--api-model', 'nova-9-preview', '--effort', 'high', '--name', 'Nova 9', '--prompt', prompts[0].id, '--dry-run'], { XAI_API_KEY: 'x' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /Nova 9 \(nova-9-preview, effort high\) on xai's API/);
+  assert.match(run.stdout, new RegExp(`1 runs to make[^\\n]*\\n\\s+Nova 9\\s+${prompts[0].id}`));
+});
+
+test('a listed model keeps its own route and effort, and an unknown prompt is refused', () => {
+  assert.match(partner(['--model', 'gpt-6.2-astra', '--effort', 'low', '--dry-run']).stderr, /leave out --via, --effort/);
+  assert.match(partner(['--model', 'gpt-6.2-astra', '--prompt', 'no-such-prompt', '--dry-run']).stderr, /There is no prompt "no-such-prompt"/);
+  assert.match(partner([]).stderr, /Name one model/);
+});

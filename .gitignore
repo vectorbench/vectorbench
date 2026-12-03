@@ -1,0 +1,24 @@
+node_modules/
+dist/
+.wrangler/
+.cache/
+.wrangler-dev.log
+.env
+
+# Wrangler keeps local secrets here.
+.dev.vars*
+
+# Trial runs with tools (scripts/harness.mjs): every image a model looked at
+# and logs that run to megabytes. Kept on the machine that ran them.
+harness/probe/
+harness/trial*/
+harness/redraw/
+drawings/claims/
+drawings/runs/
+drawings/preferred/*/runs/
+drawings/preferred/*/claims/
+harness/gallery/
+
+# Built by scripts/export-public.mjs and scripts/export-votes.mjs: the public
+# repo tree, the drawings dataset and the vote dumps, before they are pushed.
+/export/

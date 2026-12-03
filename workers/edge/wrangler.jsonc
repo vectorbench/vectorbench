@@ -1,0 +1,22 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.62.0/config-schema.json",
+  // Answers for the drawings and share pictures from the visitor's nearest
+  // Cloudflare location. The site's own Worker runs next to the database
+  // (Smart Placement, root wrangler.jsonc), so its cache is the cache in
+  // Atlanta: a drawing it has cached still crossed an ocean to most voters
+  // (0.5–0.9 s from Asia, worse from Russia). This Worker has no placement:
+  // it runs where the visitor is, keeps its own copy there, and passes a
+  // miss on to the site's Worker. A route takes precedence over the site's
+  // custom domain for these paths. Deploy with `npm run edge:deploy`.
+  "name": "vectorbench-edge",
+  "account_id": "cb8514eb0aef12522c8f46ebc8b6262c",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-20",
+  "routes": [
+    { "pattern": "vectorbench.ai/api/entries/*", "zone_name": "vectorbench.ai" },
+    { "pattern": "vectorbench.ai/api/share/*", "zone_name": "vectorbench.ai" }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}

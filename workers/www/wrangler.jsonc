@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.62.0/config-schema.json",
+  // Sends every request for www.vectorbench.ai to the same path on
+  // vectorbench.ai, so the site has one address and search engines never
+  // see a second copy. No bindings: deploy with `npm run www:deploy` from
+  // the repo root.
+  "name": "vectorbench-www",
+  "account_id": "cb8514eb0aef12522c8f46ebc8b6262c",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-20",
+  // A custom domain belongs to one Worker at a time, so this hostname must
+  // not also be listed in the root wrangler.jsonc: whichever Worker deployed
+  // last would take it.
+  "routes": [{ "pattern": "www.vectorbench.ai", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}

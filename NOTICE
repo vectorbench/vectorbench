@@ -1,0 +1,49 @@
+VectorBench
+Copyright 2026 VectorBench
+
+This product includes software developed by VectorBench (https://vectorbench.ai),
+licensed under the Apache License, Version 2.0 (see LICENSE).
+
+
+Third-party files in this repository
+------------------------------------
+
+worker/vendor/resvg-wasm.js
+  The JavaScript glue of @resvg/resvg-wasm 2.6.2 (resvg-js,
+  https://github.com/yisibl/resvg-js), wrapped in a function so each call
+  gets its own WebAssembly instance (scripts/vendor-resvg.mjs makes it).
+  Licensed under the Mozilla Public License 2.0, like the package it comes
+  from: https://mozilla.org/MPL/2.0/. This file stays under MPL-2.0; the
+  Apache License does not apply to it.
+
+worker/fonts/DejaVuSans.ttf
+  DejaVu Sans, from the DejaVu fonts (https://dejavu-fonts.github.io/).
+  Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera
+  is a trademark of Bitstream, Inc. DejaVu changes are in the public domain.
+  Used under the Bitstream Vera Fonts licence; the full terms are in
+  worker/fonts/DejaVu-LICENSE.txt, which must travel with the font.
+
+
+Not in this repository
+----------------------
+
+These are fetched when you install, build or deploy, each under its own
+licence:
+
+- The npm packages listed in package-lock.json. Two of them end up inside
+  what the site serves: the WebAssembly build of resvg from
+  @resvg/resvg-wasm (MPL-2.0), bundled into the Worker, and the Archivo
+  variable font from @fontsource-variable/archivo (SIL Open Font License
+  1.1), which scripts/build.mjs copies into the built site.
+- The packages the drawing sandbox installs when its image is built
+  (harness/Dockerfile): Debian packages, including the fonts it lists,
+  Python packages from PyPI, and SVGO from npm.
+
+
+Not licensed
+------------
+
+The VectorBench name and logo are not licensed under the Apache License or
+any other licence (see section 6 of the Apache License). The logo appears in
+the icon files in public/ and is drawn by src/brand.js. If you run your own
+copy of the site, give it your own name and icons.

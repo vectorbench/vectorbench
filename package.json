@@ -1,0 +1,43 @@
+{
+  "name": "vectorbench",
+  "version": "1.0.0",
+  "description": "vectorbench.ai",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "assets": "node scripts/assets.mjs && node scripts/build.mjs",
+    "migrate": "wrangler d1 migrations apply DB --local",
+    "dev": "node scripts/build.mjs && wrangler d1 migrations apply DB --local && wrangler dev --port 8788",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.mjs\"",
+    "arena": "node scripts/arena.mjs",
+    "generate": "node scripts/generate.mjs",
+    "partner": "node scripts/partner.mjs",
+    "deploy": "node --disable-warning=ExperimentalWarning scripts/deploy.mjs",
+    "deploy:staging": "node --disable-warning=ExperimentalWarning scripts/deploy.mjs --env staging",
+    "backup": "node --disable-warning=ExperimentalWarning scripts/backup.mjs",
+    "export:votes": "node --disable-warning=ExperimentalWarning scripts/export-votes.mjs",
+    "restore:staging": "node --disable-warning=ExperimentalWarning scripts/restore.mjs",
+    "turnstile:setup": "node --disable-warning=ExperimentalWarning scripts/turnstile-setup.mjs",
+    "mail": "node scripts/mail.mjs",
+    "mail:setup": "node scripts/mail-setup.mjs",
+    "mail:deploy": "cd workers/mail && wrangler d1 migrations apply vectorbench-mail --remote && wrangler deploy",
+    "www:deploy": "cd workers/www && wrangler deploy",
+    "share:videos": "node scripts/share-videos.mjs --missing",
+    "edge:deploy": "cd workers/edge && wrangler deploy",
+    "warm:deploy": "cd workers/warm && wrangler deploy",
+    "todo": "node scripts/todo.mjs"
+  },
+  "dependencies": {
+    "@cloudflare/puppeteer": "2.0.1",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "postal-mime": "^4.2.1"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
+    "@fontsource-variable/archivo": "^5.3.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.65.1",
+    "wrangler": "4.161.0"
+  },
+  "private": true,
+  "type": "module"
+}

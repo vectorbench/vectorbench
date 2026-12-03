@@ -1,0 +1,120 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.62.0/config-schema.json",
+  "name": "vectorbench",
+  // The Cloudflare account that owns the vectorbench.ai registration.
+  "account_id": "cb8514eb0aef12522c8f46ebc8b6262c",
+  "compatibility_date": "2026-01-20",
+  // @cloudflare/puppeteer (share pictures drawn by Chrome) needs node:buffer and friends.
+  "compatibility_flags": ["nodejs_compat"],
+  // The arena API (worker/). Outside /api/ everything is a static file, except
+  // the few pages the Worker writes the live standings into (worker/seo.js).
+  "main": "worker/index.js",
+  // The font the share pictures set a drawing's text in (worker/share.js).
+  "rules": [{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }],
+  // Unmatched routes get dist/404.html with a 404 status.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash",
+    // A pattern with no * matches that one path only: "/" is the home page,
+    // not everything. "/models/*" doesn't cover "/models" itself.
+    "run_worker_first": ["/api/*", "/dash", "/mcp", "/", "/leaderboard", "/models", "/models/*", "/s/*", "/sitemap.xml", "/llms.txt"]
+  },
+  // Models, prompts, drawings, votes and the fitted ratings. The database
+  // lives in eastern North America (enam), between most voters.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vectorbench",
+      "database_id": "667f8490-a440-43eb-bbfa-8511f2d3cf85",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Pictures attached to posts for X on the owner's dashboard (worker/dash.js).
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "vectorbench-x-media" }],
+  // Sends the email telling a partner applicant the decision
+  // (worker/index.js notifyPartners). vectorbench.ai is onboarded for Email
+  // Sending. Not `remote`: under `wrangler dev` the
+  // message is written to a local file instead of being sent.
+  "send_email": [{ "name": "EMAIL" }],
+  // The Worker itself, for the bot server to fetch the site's own pictures
+  // (worker/bot.js): a Worker fetching its own domain over the network gets a 522.
+  // WARM: fills the caches Discord reads a shared link from when someone
+  // presses Share (workers/warm). Production only; staging has none.
+  "services": [
+    { "binding": "SELF", "service": "vectorbench" },
+    { "binding": "WARM", "service": "vectorbench-warm" }
+  ],
+  // Edge rate limits, counted per visitor address at each Cloudflare
+  // location before a request reaches the database (worker/index.js
+  // `throttle`). Approximate by design; the exact limits are in the Worker.
+  // The Turnstile keys that switch on the bot check are secrets, not listed
+  // here: `npm run turnstile:setup`.
+  "ratelimits": [
+    { "name": "API_LIMIT", "namespace_id": "2001", "simple": { "limit": 300, "period": 60 } },
+    { "name": "CHECK_LIMIT", "namespace_id": "2002", "simple": { "limit": 20, "period": 60 } },
+    { "name": "READ_LIMIT", "namespace_id": "2003", "simple": { "limit": 600, "period": 60 } }
+  ],
+  // Backstop refit of the ratings, and clearing out old matchups.
+  "triggers": { "crons": ["*/10 * * * *"] },
+  // The site lives on the apex only. www.vectorbench.ai belongs to the
+  // vectorbench-www Worker (workers/www), which redirects it here. Listing
+  // www again would take it back from that Worker on the next deploy.
+  "routes": [{ "pattern": "vectorbench.ai", "custom_domain": true }],
+  // Keep the site off *.workers.dev so search engines only see vectorbench.ai.
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // Run the Worker next to the database rather than next to the visitor: a
+  // vote makes several database calls, and from Europe or India each one
+  // crossed an ocean (a median vote took 1.1 s). Static files are still
+  // served from the visitor's nearest location.
+  "placement": { "mode": "smart" },
+
+  // Chrome, for the share pictures of drawings resvg can't draw
+  // (worker/share.js chromePng). Used only when resvg fails.
+  "browser": { "binding": "BROWSER" },
+  // A detailed drawing's share picture can take resvg 20 s of CPU, and the
+  // cron draws several in a run (worker/index.js drawMissingSharePictures).
+  "limits": { "cpu_ms": 300000 },
+
+  // A copy of the site for trying migrations and risky changes first, and for
+  // rehearsing a database restore (RUNBOOK.md): `npm run deploy:staging`.
+  // Bindings and vars are not inherited, so everything it needs is here.
+  "env": {
+    "staging": {
+      "name": "vectorbench-staging",
+      "routes": [{ "pattern": "staging.vectorbench.ai", "custom_domain": true }],
+      // STAGING makes the Worker mark every response noindex, which is why
+      // it has to run in front of the static files here too.
+      "vars": { "STAGING": "1" },
+      "browser": { "binding": "BROWSER" },
+      "limits": { "cpu_ms": 300000 },
+      "assets": {
+        "directory": "./dist",
+        "binding": "ASSETS",
+        "not_found_handling": "404-page",
+        "html_handling": "auto-trailing-slash",
+        "run_worker_first": true
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "vectorbench-staging",
+          "database_id": "b3f1df74-fd09-4ffa-877a-845e3690d0a4",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "ratelimits": [
+        { "name": "API_LIMIT", "namespace_id": "2101", "simple": { "limit": 300, "period": 60 } },
+        { "name": "CHECK_LIMIT", "namespace_id": "2102", "simple": { "limit": 20, "period": 60 } },
+        { "name": "READ_LIMIT", "namespace_id": "2103", "simple": { "limit": 600, "period": 60 } }
+      ],
+      // No send_email: a restored copy of the live database holds real
+      // producers' addresses, and staging must never write to them. No cron
+      // either; the leaderboard still refits when it is read.
+      "triggers": { "crons": [] }
+    }
+  }
+}

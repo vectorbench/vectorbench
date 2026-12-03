@@ -1,0 +1,23 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.62.0/config-schema.json",
+  // Warms the caches Discord reads a shared link from, before it is pasted.
+  // Discord's crawler and media proxy run in Google Cloud us-east1 and reach
+  // Cloudflare at Atlanta every time (Worker logs, Nov–Dec 2026), and each
+  // Cloudflare location keeps its own cache. The site's Worker calls this one
+  // when someone presses Share (worker/index.js postWarm); the placement hint
+  // runs it beside that region, and its fetches of the share page and its
+  // pictures go the way Discord's will, filling those caches on the way.
+  // No routes: only the site's Worker can call it. Deploy with
+  // `npm run warm:deploy`, before the site if the binding is new.
+  "name": "vectorbench-warm",
+  "account_id": "cb8514eb0aef12522c8f46ebc8b6262c",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-20",
+  // fetch() to vectorbench.ai goes in from the internet side, through the
+  // edge Worker's route and the site's custom domain, as Discord's does.
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "placement": { "region": "gcp:us-east1" },
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}

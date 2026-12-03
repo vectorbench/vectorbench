@@ -1,0 +1,423 @@
+// Grok Bot's MCP server (worker/bot.js): who gets in, the tools, the limits
+// it is held to, and the events the cron notes. X is stood in for.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { openLocalD1 } from '../scripts/local-d1.mjs';
+import { activeSponsors, expireReplies, hasLink, mentions, noteEvents, standings } from '../worker/bot.js';
+import { intentUrl } from '../worker/xsend.js';
+
+const SITE = 'https://vectorbench.ai';
+const TOKEN = 'bot-token-0123456789abcdef0123456789abcdef';
+const X_KEYS = { X_API_KEY: 'ck', X_API_SECRET: 'cs', X_ACCESS_TOKEN: 'at', X_ACCESS_SECRET: 'as' };
+let copies = 0;
+
+function bucket() {
+  const kept = new Map();
+  return {
+    kept,
+    put: async (key, bytes, options) => void kept.set(key, { bytes, type: options?.httpMetadata?.contentType }),
+    get: async (key) => (kept.has(key) ? { body: kept.get(key).bytes, arrayBuffer: async () => kept.get(key).bytes } : null),
+    delete: async (key) => void kept.delete(key),
+  };
+}
+
+async function bot(vars = {}) {
+  const { default: worker } = await import(`../worker/index.js?bot=${++copies}`);
+  const env = {
+    DB: openLocalD1(),
+    ASSETS: { fetch: async () => new Response('not found', { status: 404 }) },
+    MEDIA: bucket(),
+    SESSION_SECRET: 'test-secret',
+    BOT_TOKEN: TOKEN,
+    ...X_KEYS,
+    ...vars,
+  };
+  let n = 0;
+  async function rpc(method, params, { token = TOKEN, raw } = {}) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const body = raw ?? JSON.stringify({ jsonrpc: '2.0', id: ++n, method, params });
+    const response = await worker.fetch(new Request(`${SITE}/mcp`, { method: 'POST', headers, body }), env, { waitUntil() {} });
+    const text = await response.text();
+    let data = null;
+    try {
+      data = JSON.parse(text);
+    } catch {}
+    return { status: response.status, data, text };
+  }
+  const tool = async (name, args = {}) => {
+    const { data } = await rpc('tools/call', { name, arguments: args });
+    const result = data.result;
+    return { error: result.isError ? result.content[0].text : null, value: result.isError ? null : JSON.parse(result.content[0].text) };
+  };
+  return { env, rpc, tool };
+}
+
+/** Stands in for X: every post gets the next id; pictures are counted. */
+function fakeX(t) {
+  const posted = [];
+  let id = 100;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const address = String(url);
+    if (address.startsWith('https://vectorbench.ai/api/share/') || address === 'https://vectorbench.ai/og.png') return new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/png' } });
+    if (address.endsWith('/2/media/upload')) return Response.json({ data: { id: 'm1' } });
+    if (address.endsWith('/2/tweets')) {
+      posted.push(JSON.parse(init.body));
+      return Response.json({ data: { id: String(++id) } }, { status: 201 });
+    }
+    return new Response('nope', { status: 404 });
+  });
+  return posted;
+}
+
+test('/mcp is a 404 without the bot’s key', async () => {
+  const { rpc } = await bot();
+  assert.equal((await rpc('tools/list', {}, { token: null })).status, 404);
+  assert.equal((await rpc('tools/list', {}, { token: 'x'.repeat(40) })).status, 404);
+  const off = await bot({ BOT_TOKEN: undefined });
+  assert.equal((await off.rpc('tools/list')).status, 404);
+});
+
+test('initialize, notifications and tools/list', async () => {
+  const { rpc } = await bot();
+  const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'grok', version: '1' } });
+  assert.equal(init.status, 200);
+  assert.equal(init.data.result.protocolVersion, '2025-06-18');
+  assert.ok(init.data.result.capabilities.tools);
+  const note = await rpc(null, null, { raw: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) });
+  assert.equal(note.status, 202);
+  const list = await rpc('tools/list');
+  assert.deepEqual(list.data.result.tools.map((t) => t.name), ['standings', 'events', 'drawings', 'recent_posts', 'post', 'repost']);
+  assert.equal((await rpc('nope')).data.error.code, -32601);
+});
+
+test('a post goes out, lands in x_posts as grok’s, with its pictures', async (t) => {
+  const posted = fakeX(t);
+  const { env, tool } = await bot();
+  const { value, error } = await tool('post', { text: 'Claude Fable 5.2 takes first place 🏆 @AnthropicAI', image_urls: ['https://vectorbench.ai/api/share/card/abc123.png'] });
+  assert.equal(error, null);
+  assert.equal(value.status, 'sent');
+  assert.equal(value.url, 'https://x.com/VectorBench/status/101');
+  assert.equal(posted.length, 1);
+  assert.deepEqual(posted[0].media, { media_ids: ['m1'] });
+  const row = env.DB.sqlite.prepare(`SELECT author, status, x_id FROM x_posts`).get();
+  assert.deepEqual({ ...row }, { author: 'grok', status: 'sent', x_id: '101' });
+  const recent = await tool('recent_posts');
+  assert.equal(recent.value.posts[0].x_url, 'https://x.com/VectorBench/status/101');
+});
+
+test('a reply or an unknown @name waits for the owner; nothing reaches X', async (t) => {
+  const posted = fakeX(t);
+  const { env, tool } = await bot();
+  const r = await tool('post', { text: 'Thanks for voting!', reply_to_url: 'https://x.com/someone/status/55' });
+  assert.equal(r.value.status, 'waiting_for_owner');
+  const m = await tool('post', { text: 'Look at this, @someone_random' });
+  assert.equal(m.value.status, 'waiting_for_owner');
+  assert.equal(posted.length, 0);
+  const rows = env.DB.sqlite.prepare(`SELECT status, reply_to FROM x_posts ORDER BY created_at`).all();
+  assert.deepEqual(rows.map((r) => ({ ...r })), [{ status: 'draft', reply_to: '55' }, { status: 'draft', reply_to: null }]);
+});
+
+test('only 3 replies to other people a day are drafted; our own thread and other posts are not counted', async (t) => {
+  fakeX(t);
+  const { env, tool } = await bot();
+  for (const id of [1, 2, 3]) assert.equal((await tool('post', { text: `reply ${id}`, reply_to_url: `https://x.com/someone/status/${id}` })).value.status, 'waiting_for_owner');
+  const fourth = await tool('post', { text: 'reply 4', reply_to_url: 'https://x.com/someone/status/4' });
+  assert.match(fourth.error ?? fourth.value?.error ?? JSON.stringify(fourth), /replies to other people's posts are drafted/);
+  assert.equal(env.DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM x_posts WHERE reply_to IS NOT NULL`).get().n, 3);
+  // A dismissed one still counts; a post that isn't a reply is still allowed.
+  env.DB.sqlite.prepare(`UPDATE x_posts SET status = 'dismissed'`).run();
+  assert.match(JSON.stringify(await tool('post', { text: 'reply 5', reply_to_url: 'https://x.com/someone/status/5' })), /drafted/);
+  assert.equal((await tool('post', { text: 'Look at this, @someone_random' })).value.status, 'waiting_for_owner');
+});
+
+test('a reply to our own sent post continues the thread', async (t) => {
+  const posted = fakeX(t);
+  const { tool } = await bot();
+  const first = await tool('post', { text: 'Part one' });
+  const second = await tool('post', { text: 'Part two', reply_to_url: first.value.url });
+  assert.equal(second.value.status, 'sent');
+  assert.deepEqual(posted[1].reply, { in_reply_to_tweet_id: '101' });
+  const spoof = await tool('post', { text: 'Part three', reply_to_url: 'https://x.com/VectorBench/status/999' });
+  assert.equal(spoof.value.status, 'waiting_for_owner');
+});
+
+test('the daily caps hold: posts, and posts with a link', async (t) => {
+  const posted = fakeX(t);
+  const { tool } = await bot({ BOT_DAILY_POSTS: '3', BOT_DAILY_LINKS: '1' });
+  assert.equal((await tool('post', { text: 'One https://vectorbench.ai/leaderboard' })).value.status, 'sent');
+  assert.match((await tool('post', { text: 'Two vectorbench.ai/arena' })).error, /with a link are used up/);
+  assert.equal((await tool('post', { text: 'Two, no link' })).value.status, 'sent');
+  assert.equal((await tool('post', { text: 'Three' })).value.status, 'sent');
+  assert.match((await tool('post', { text: 'Four' })).error, /posts are used up/);
+  assert.equal(posted.length, 3);
+});
+
+test('too long, bad links and unknown models are refused before anything is written', async (t) => {
+  fakeX(t);
+  const { env, tool } = await bot();
+  assert.match((await tool('post', { text: 'x'.repeat(281) })).error, /281 characters/);
+  assert.match((await tool('post', { text: 'hi', quote_url: 'https://example.com/a' })).error, /quote_url/);
+  assert.match((await tool('post', { text: 'hi', image_urls: ['http://vectorbench.ai/api/share/card/abc123.png'] })).error, /https/);
+  assert.match((await tool('drawings', { model: 'nope' })).error, /No model/);
+  assert.equal(env.DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM x_posts`).get().n, 0);
+});
+
+test('without X keys a post fails and says so', async () => {
+  const { tool } = await bot({ X_API_KEY: undefined });
+  assert.match((await tool('post', { text: 'hello' })).error, /keys aren’t set/);
+});
+
+test('links and mentions are spotted as X would see them', () => {
+  assert.ok(hasLink('see vectorbench.ai/arena'));
+  assert.ok(hasLink('https://x.com/a/status/1'));
+  assert.ok(!hasLink('a 95% interval, rank 1'));
+  assert.deepEqual(mentions('@OpenAI and @AnthropicAI, mail me@home.com'), ['openai', 'anthropicai']);
+  assert.deepEqual(mentions('\uFF20elonmusk hi'), ['elonmusk']);
+  assert.deepEqual(mentions('RT@elonmusk and rt:@Foo, RT @bar'), ['elonmusk', 'foo', 'bar']);
+  assert.deepEqual(mentions('hi.\uFF20a (@b) "@c" xRT@d a_@e'), ['a', 'b', 'c']);
+  assert.deepEqual(mentions('me@home.com'), []);
+});
+
+test('a batch of posts is run in order, so the daily cap holds', async (t) => {
+  const posted = fakeX(t);
+  const { rpc } = await bot({ BOT_DAILY_POSTS: '3' });
+  const batch = Array.from({ length: 10 }, (_, i) => ({ jsonrpc: '2.0', id: i + 1, method: 'tools/call', params: { name: 'post', arguments: { text: `Post ${i}` } } }));
+  const { data } = await rpc(null, null, { raw: JSON.stringify(batch) });
+  assert.deepEqual(data.map((a) => a.id), batch.map((m) => m.id));
+  assert.equal(data.filter((a) => !a.result.isError).length, 3);
+  assert.equal(posted.length, 3);
+});
+
+test('parallel requests can not pass the daily caps: the reservation is atomic', async (t) => {
+  const posted = fakeX(t);
+  const { env, tool } = await bot({ BOT_DAILY_POSTS: '3', BOT_DAILY_LINKS: '1' });
+  const results = await Promise.all(Array.from({ length: 10 }, (_, i) => tool('post', { text: `Parallel ${i} vectorbench.ai` })));
+  assert.equal(results.filter((r) => r.value?.status === 'sent').length, 1);
+  assert.equal(posted.length, 1);
+  const day = new Date().toISOString().slice(0, 10);
+  assert.equal(env.DB.sqlite.prepare(`SELECT value FROM meta WHERE key = 'bot_links_day'`).get().value, `${day}:1`);
+  const plain = await Promise.all(Array.from({ length: 10 }, (_, i) => tool('post', { text: `Plain ${i}` })));
+  assert.equal(plain.filter((r) => r.value?.status === 'sent').length, 2);
+  assert.equal(posted.length, 3);
+  // a stale day starts over (the count check reads x_posts, so clear it too)
+  env.DB.sqlite.prepare(`DELETE FROM x_posts`).run();
+  env.DB.sqlite.prepare(`UPDATE meta SET value = '2000-01-01:99' WHERE key = 'bot_posts_day'`).run();
+  assert.equal((await tool('post', { text: 'Fresh day' })).error, null);
+});
+
+test('only our own share pictures are attached, without redirects, and not when oversized', async (t) => {
+  fakeX(t);
+  const { tool } = await bot();
+  for (const url of ['https://pics.example/card.png', 'https://vectorbench.ai/api/share/card/abc123.png?x=1', 'https://vectorbench.ai.evil.com/api/share/abc123.png', 'https://vectorbench.ai/api/share/abc.png', 'https://vectorbench.ai/api/share/card/abc123.png\n', 'https://vectorbench.ai/og.png?x=1', 'https://vectorbench.ai/public/og.png']) {
+    assert.match((await tool('post', { text: 'hi', image_urls: [url] })).error, /own pictures|Not an https/, url);
+  }
+  assert.equal((await tool('post', { text: 'The site picture', image_urls: ['https://vectorbench.ai/og.png'] })).value.status, 'sent');
+  const seen = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    seen.push(init);
+    if (String(url).includes('big')) return new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'image/png', 'Content-Length': String(6 * 1024 * 1024) } });
+    if (String(url).includes('moved')) return new Response(null, { status: 302, headers: { Location: 'https://evil.example/x.png', 'Content-Type': 'image/png' } });
+    return new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'image/png' } });
+  });
+  assert.match((await tool('post', { text: 'hi', image_urls: ['https://vectorbench.ai/api/share/card/big123.png'] })).error, /over 5 MB/);
+  assert.match((await tool('post', { text: 'hi', image_urls: ['https://vectorbench.ai/api/share/card/moved1.png'] })).error, /isn't a PNG/);
+  assert.equal(seen[0].redirect, 'manual');
+  assert.ok(seen[0].signal);
+});
+
+test('noteEvents records a first look, then joins, first ranks and a new leader, and calls the webhook', async () => {
+  const DB = openLocalD1();
+  const at = new Date().toISOString();
+  const add = (id) => DB.sqlite.prepare(`INSERT INTO models (id, name, provider, created_at) VALUES (?, ?, 'Lab', ?)`).run(id, id.toUpperCase(), at);
+  add('a');
+  add('b');
+  let board = { votes: 100, models: [{ id: 'a', name: 'A', rank: 1, provisional: false }, { id: 'b', name: 'B', rank: null, provisional: true }] };
+  const calls = [];
+  let n = 0;
+  const h = { leaderboard: async () => board, newId: () => `e${++n}`, fetcher: async (url, init) => (calls.push({ url, init }), new Response('ok')) };
+  const env = { DB, GROK_WEBHOOK_URL: 'https://hooks.example/run', GROK_WEBHOOK_KEY: 'k' };
+
+  assert.deepEqual(await noteEvents(env, h), []); // the first look only records
+  add('c');
+  board = { votes: 200, models: [{ id: 'b', name: 'B', provider: 'Lab', rank: 1, rating: 1200, provisional: false }, { id: 'a', name: 'A', rank: 2, provisional: false }] };
+  const found = await noteEvents(env, h);
+  assert.deepEqual(found.map((e) => e.kind), ['joined', 'ranked', 'leader']);
+  assert.deepEqual(found[2].leaders, ['B']);
+  assert.deepEqual(found[2].before, ['A']);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer k');
+  assert.equal(JSON.parse(calls[0].init.body).events.length, 3);
+  assert.equal(DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM bot_events`).get().n, 3);
+  assert.deepEqual(await noteEvents(env, h), []); // nothing new
+});
+
+test('with the SELF binding, our own pictures are fetched through it, not the network', async (t) => {
+  fakeX(t);
+  const asked = [];
+  const { tool } = await bot({ SELF: { fetch: async (request) => (asked.push(request.url), new Response(new Uint8Array([9]), { headers: { 'Content-Type': 'image/png' } })) } });
+  assert.equal((await tool('post', { text: 'Via the binding', image_urls: ['https://vectorbench.ai/og.png'] })).value.status, 'sent');
+  assert.deepEqual(asked, ['https://vectorbench.ai/og.png']);
+});
+
+test('standings compares with the copy saved compare_days ago, and says when the votes were reset', async () => {
+  const DB = openLocalD1();
+  DB.sqlite.prepare(`DELETE FROM meta WHERE key LIKE 'board:%'`).run();
+  const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  const board = { votes: 300, models: [{ id: 'a', name: 'A', rank: 1, rating: 1100, low: 1050, high: 1150, votes: 200, provisional: false }, { id: 'b', name: 'B', rank: null, rating: 990, votes: 40, provisional: true }] };
+  const h = { leaderboard: async () => board, newId: () => crypto.randomUUID(), fetcher: async () => new Response('ok') };
+  const env = { DB };
+
+  assert.equal((await standings(env, h, { compare_days: 7 })).compared_with, null);
+  await noteEvents(env, h); // today's copy
+  const saved = JSON.parse(DB.sqlite.prepare(`SELECT value FROM meta WHERE key = ?`).get(`board:${day(0)}`).value);
+  assert.deepEqual(saved.models[0], { id: 'a', rating: 1100, low: 1050, high: 1150, rank: 1, votes: 200, provisional: false });
+
+  const put = (key, value) => DB.sqlite.prepare(`INSERT INTO meta (key, value) VALUES (?, ?)`).run(key, JSON.stringify(value));
+  put(`board:${day(8)}`, { votes: 100, round: '', models: [{ id: 'a', rating: 1080.4, rank: 2, votes: 120, provisional: false }] });
+  put(`board:${day(60)}`, { votes: 10, round: '', models: [] });
+
+  const plain = await standings(env, h);
+  assert.equal(plain.compared_with, undefined);
+  assert.deepEqual(plain.sponsors, []);
+  const week = await standings(env, h, { compare_days: 7 });
+  assert.deepEqual(week.compared_with, { day: day(8), votes: 100, reset: false });
+  assert.deepEqual(week.models[0].change, { rating: 19.6, votes: 80, rank_then: 2 });
+  assert.deepEqual(week.models[1].change, { new: true });
+
+  // A new round of drawings: the ratings start again, so there is no change to report.
+  DB.sqlite.prepare(`INSERT INTO meta (key, value) VALUES ('round_from', '2026-12-02T10:00:00.000Z')`).run();
+  const reset = await standings(env, h, { compare_days: 7 });
+  assert.equal(reset.compared_with.reset, true);
+  assert.equal(reset.models[0].change, undefined);
+
+  // Copies older than 40 days go.
+  await noteEvents(env, h);
+  assert.equal(DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM meta WHERE key = ?`).get(`board:${day(60)}`).n, 0);
+});
+
+test('sponsors are named only inside their dates', () => {
+  const list = [{ name: 'Now', from: '2026-12-01', until: '2026-12-31' }, { name: 'Later', from: '2027-01-01' }, { name: 'Done', until: '2026-11-30' }, { href: 'no name' }];
+  assert.deepEqual(activeSponsors(list, '2026-12-03'), ['Now']);
+  assert.deepEqual(activeSponsors(undefined, '2026-12-03'), []);
+});
+
+test('a held draft emails nobody; a held reply is dismissed after 3 hours, other drafts stay', async (t) => {
+  const posted = fakeX(t);
+  const sent = [];
+  const { env, tool } = await bot({ OWNER_EMAIL: 'owner@example.com', EMAIL: { send: async (message) => void sent.push(message) } });
+  const r = await tool('post', { text: 'Its lighthouse, first answer kept.', reply_to_url: 'https://x.com/someone/status/55' });
+  assert.match(r.value.why, /within 3 hours/);
+  await tool('post', { text: 'Look at this, @someone_random' });
+  assert.equal(sent.length, 0); // the owner manages held drafts on /dash only
+
+  assert.equal(await expireReplies(env), 0);
+  env.DB.sqlite.prepare(`UPDATE x_posts SET created_at = ?`).run(new Date(Date.now() - 3.1 * 3_600_000).toISOString());
+  assert.equal(await expireReplies(env), 1);
+  const rows = env.DB.sqlite.prepare(`SELECT status, reply_to, error FROM x_posts ORDER BY id`).all().map((row) => ({ ...row }));
+  assert.deepEqual(rows.map((row) => row.status).sort(), ['dismissed', 'draft']);
+  assert.match(rows.find((row) => row.status === 'dismissed').error, /Expired/);
+  assert.equal(rows.find((row) => row.status === 'draft').reply_to, null);
+  assert.equal(posted.length, 0);
+});
+
+test('a held reply keeps the post it answers and what was drafted; recent_posts shows the owner’s edit and what he passed on', async (t) => {
+  const sent = [];
+  const { env, tool } = await bot({ OWNER_EMAIL: 'owner@example.com', EMAIL: { send: async (message) => void sent.push(message) } });
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (String(url).startsWith('https://publish.x.com/oembed')) {
+      return Response.json({ author_name: 'Some One', author_url: 'https://twitter.com/someone', html: '<blockquote><p>which model draws the best pelican?</p>&mdash; Some One <a href="#">Dec 2, 2026</a></blockquote>' });
+    }
+    return new Response('nope', { status: 404 });
+  });
+  const held = await tool('post', { text: 'the one that remembers the pedals', reply_to_url: 'https://x.com/someone/status/55' });
+  assert.equal(held.value.status, 'waiting_for_owner');
+  const row = env.DB.sqlite.prepare(`SELECT id, under_text, draft_text FROM x_posts`).get();
+  assert.equal(row.under_text, '@someone (Some One): which model draws the best pelican?');
+  assert.equal(row.draft_text, 'the one that remembers the pedals');
+
+  // The owner rewords it and sends it; a second one he dismisses.
+  env.DB.sqlite.prepare(`UPDATE x_posts SET text = 'whichever one remembers the pedals', status = 'sent', sent_at = ? WHERE id = ?`).run(new Date().toISOString(), row.id);
+  await tool('post', { text: 'great thread', reply_to_url: 'https://x.com/someone/status/56' });
+  env.DB.sqlite.prepare(`UPDATE x_posts SET status = 'dismissed' WHERE text = 'great thread'`).run();
+  const { posts } = (await tool('recent_posts')).value;
+  const edited = posts.find((p) => p.status === 'sent');
+  assert.equal(edited.drafted, 'the one that remembers the pedals');
+  assert.equal(edited.text, 'whichever one remembers the pedals');
+  assert.equal(edited.under, '@someone (Some One): which model draws the best pelican?');
+  assert.equal(posts.find((p) => p.status === 'dismissed').text, 'great thread');
+  assert.equal(posts.find((p) => p.status === 'dismissed').drafted, undefined);
+});
+
+test('a held reply whose post X won’t show is still held, without the context', async (t) => {
+  fakeX(t);
+  const { env, tool } = await bot();
+  assert.equal((await tool('post', { text: 'nice', reply_to_url: 'https://x.com/someone/status/57' })).value.status, 'waiting_for_owner');
+  assert.equal(env.DB.sqlite.prepare(`SELECT under_text FROM x_posts`).get().under_text, null);
+});
+
+test('every quote is held for the owner to post by hand, without pictures, and nobody is emailed', async (t) => {
+  const posted = fakeX(t);
+  const sent = [];
+  const { env, tool } = await bot({ OWNER_EMAIL: 'owner@example.com', EMAIL: { send: async (message) => void sent.push(message) } });
+  // Even a lab's own post: X's API on a pay-per-use plan has no quote posts.
+  const q = await tool('post', { text: 'its lighthouse is better than ours', quote_url: 'https://x.com/OpenAI/status/77', image_urls: ['https://vectorbench.ai/og.png'] });
+  assert.equal(q.value.status, 'waiting_for_owner');
+  assert.match(q.value.why, /by hand/);
+  assert.match(q.value.why, /Pictures were left off/);
+  assert.equal(posted.length, 0);
+  assert.equal(env.DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM x_media`).get().n, 0);
+  await tool('post', { text: 'Look at this, @someone_random' });
+  assert.equal(sent.length, 0);
+});
+
+test('reposts go out at once, at most 4 a day, never ours or twice, and don’t use up posts', async (t) => {
+  const asked = [];
+  let n = 0;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const address = String(url);
+    asked.push(`${init?.method ?? 'GET'} ${address.replace('https://api.x.com', '')}`);
+    if (address.endsWith('/2/users/me')) return Response.json({ data: { id: '999', username: 'VectorBench' } });
+    if (address.endsWith('/2/users/999/retweets')) return Response.json({ data: { retweeted: true } });
+    if (address.endsWith('/2/tweets')) return Response.json({ data: { id: String(500 + ++n) } }, { status: 201 });
+    return new Response('nope', { status: 404 });
+  });
+  const { env, tool } = await bot({ BOT_DAILY_POSTS: '1' });
+  const first = await tool('repost', { url: 'https://x.com/OpenAI/status/11' });
+  assert.deepEqual(first.value, { status: 'reposted', url: 'https://x.com/OpenAI/status/11' });
+  assert.deepEqual(asked, ['GET /2/users/me', 'POST /2/users/999/retweets']);
+  assert.match((await tool('repost', { url: 'https://x.com/OpenAI/status/11' })).error, /already reposted/);
+  assert.match((await tool('repost', { url: 'https://x.com/VectorBench/status/12' })).error, /our own/);
+  assert.match((await tool('repost', { url: 'https://example.com/x' })).error, /x\.com/);
+  for (const id of [13, 14, 15]) assert.equal((await tool('repost', { url: `https://x.com/someone/status/${id}` })).value.status, 'reposted');
+  assert.match((await tool('repost', { url: 'https://x.com/someone/status/16' })).error, /4 reposts are used up/);
+  assert.equal(asked.filter((a) => a.endsWith('/users/me')).length, 1); // asked once, then kept
+  // The day's one post is still there.
+  assert.equal((await tool('post', { text: 'Our own post' })).value.status, 'sent');
+  const row = env.DB.sqlite.prepare(`SELECT status, source, x_url, author FROM x_posts WHERE x_id = '11'`).get();
+  assert.deepEqual({ ...row }, { status: 'sent', source: 'repost', x_url: 'https://x.com/OpenAI/status/11', author: 'grok' });
+  assert.ok((await tool('recent_posts')).value.posts.some((p) => p.source_url === 'https://x.com/OpenAI/status/11'));
+});
+
+test('a refused repost says so and records nothing', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url) =>
+    String(url).endsWith('/2/users/me') ? Response.json({ data: { id: '999' } }) : Response.json({ title: 'Forbidden', detail: 'You are not allowed to repost this.' }, { status: 403 }),
+  );
+  const { env, tool } = await bot();
+  assert.match((await tool('repost', { url: 'https://x.com/someone/status/21' })).error, /Not reposted: X refused it \(403\)/);
+  assert.equal(env.DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM x_posts`).get().n, 0);
+});
+
+test('X’s composer link opens a reply as a reply and a quote with the post’s link', () => {
+  assert.equal(intentUrl({ text: ' which one? ', reply_to: '55' }), 'https://x.com/intent/post?text=which+one%3F&in_reply_to=55');
+  assert.equal(intentUrl({ text: 'look', quote: true, source_url: 'https://x.com/a/status/7' }), 'https://x.com/intent/post?text=look&url=https%3A%2F%2Fx.com%2Fa%2Fstatus%2F7');
+  assert.equal(intentUrl({ text: 'plain' }), 'https://x.com/intent/post?text=plain');
+});
+
+test('a failed or missing email binding never fails the draft', async (t) => {
+  fakeX(t);
+  const { tool } = await bot({ OWNER_EMAIL: 'owner@example.com', EMAIL: { send: async () => { throw new Error('down'); } } });
+  const r = await tool('post', { text: 'Thanks!', reply_to_url: 'https://x.com/someone/status/56' });
+  assert.equal(r.value.status, 'waiting_for_owner');
+});

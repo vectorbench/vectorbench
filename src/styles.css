@@ -1,0 +1,3757 @@
+@import '@fontsource-variable/archivo/wdth.css';
+
+:root {
+  --void: #000000;
+  --ink: #eef2fa;
+  --dust: #8c95a8;
+  --beam: #a9c8ff;
+  --flare: #f6f9ff;
+  --paper: #ffffff;
+  --warn: #ffb4a2;
+  /* Hairlines and hover fills are the beam colour thinned out, not a grey. */
+  --line: rgb(169 200 255 / 0.2);
+  --wash: rgb(169 200 255 / 0.08);
+  --gutter: clamp(1.25rem, 5.5vw, 5rem);
+  /* The four-point star: the mark of anything chosen, kept or lit. */
+  --star: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  /* Its opposite, for "both bad": a cross. */
+  --cross: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%);
+  /* The two even answers: green for both good, red for both bad. */
+  --good: #7fe0a6;
+  --bad: #ff8a80;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Big screens: past 1920 × 1080 the whole page grows with the window, since
+   type, spacing and widths are all in rem. It grows by three quarters of the
+   window's growth, not all of it, so browser zoom still enlarges the page, and
+   the shorter side decides, so an ultrawide doesn't outgrow its height. At or
+   under 1920 × 1080 the root stays at the reader's own default size. */
+html {
+  font-size: clamp(100%, min(25% + 0.625vw, 25% + 1.1111vh), 225%);
+  background: var(--void);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  /* One column that never grows past the window, whatever is inside it. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  background: var(--void);
+  color: var(--ink);
+  font-family: 'Archivo Variable', Archivo, ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgb(169 200 255 / 0.32);
+}
+
+/* Sky ------------------------------------------------------------------- */
+
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Keeps the copy legible when a beam sweeps behind it. */
+.has-sky::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(130% 85% at 0% 100%, rgb(0 0 0 / 0.82) 0%, rgb(0 0 0 / 0.45) 40%, transparent 68%);
+}
+
+/* On a narrow screen the disc is behind the masthead too. */
+@media (max-width: 767px) {
+  .has-sky::before {
+    background:
+      linear-gradient(to bottom, rgb(0 0 0 / 0.62) 0%, rgb(0 0 0 / 0.3) 5.5rem, transparent 10rem),
+      radial-gradient(130% 85% at 0% 100%, rgb(0 0 0 / 0.82) 0%, rgb(0 0 0 / 0.45) 40%, transparent 68%);
+  }
+}
+
+/* The disc can be stirred and dropped onto, the star clicked, the sky dragged
+   to orbit and scrolled to zoom (src/pulsar.js); text and controls keep their
+   usual pointer behaviour.
+   Where the page has nothing to scroll, a touch drag is all the scene's. */
+.can-orbit body {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+}
+
+.can-orbit.sky-fills body {
+  touch-action: pinch-zoom;
+}
+
+.can-orbit :is(h1, p, code) {
+  cursor: auto;
+}
+
+/* The star can be clicked (it glitches) and the disc aimed at (a tap drops
+   gas onto it). */
+.can-orbit.over-star body {
+  cursor: pointer;
+}
+
+.can-orbit.over-disc body {
+  cursor: crosshair;
+}
+
+.is-orbiting,
+.is-orbiting * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* No JS or no WebGL: a still star where the live one would be. */
+.no-js .sky,
+.no-sky .sky {
+  display: none;
+}
+
+.no-js body,
+.no-sky body {
+  background:
+    radial-gradient(circle at 67% 30%, #f6f9ff 0, #f6f9ff 2px, rgb(169 200 255 / 0.4) 0.1875rem, transparent 0.5rem),
+    var(--void);
+}
+
+/* Masthead -------------------------------------------------------------- */
+
+.masthead {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem 2rem;
+  /* A short window (a phone on its side) keeps the masthead thin. */
+  padding: clamp(0.75rem, min(3.4vw, 6vh), 2.75rem) var(--gutter);
+}
+
+.app .masthead {
+  padding-block: clamp(0.75rem, min(2.6vw, 4.5vh), 2rem);
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem clamp(1.25rem, 2.6vw, 2.375rem);
+}
+
+.nav a {
+  padding: 0.375rem 0;
+  border-bottom: 1px solid transparent;
+  color: var(--dust);
+  font-size: 0.9375rem;
+  font-stretch: 112%;
+  font-weight: 480;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.nav a:hover {
+  color: var(--ink);
+}
+
+.nav a[aria-current='page'] {
+  border-bottom-color: var(--beam);
+  color: var(--ink);
+}
+
+/* Our X account: the logo alone, after the links. Where the links take a
+   row of their own, it sits at the end of the wordmark's row instead. */
+.nav {
+  margin-left: auto;
+}
+
+.masthead-x {
+  display: inline-flex;
+  align-items: center;
+  margin-left: calc(clamp(1.25rem, 2.6vw, 2.375rem) - 2rem);
+  padding: 0.5rem 0;
+  color: var(--dust);
+  font-size: 0.9375rem;
+  transition: color 0.2s ease;
+}
+
+.masthead-x:hover {
+  color: var(--ink);
+}
+
+/* The code on GitHub and the X account sit side by side. */
+.masthead-x + .masthead-x {
+  margin-left: 1rem;
+}
+
+@media (max-width: 767px) {
+  .nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .masthead-x {
+    margin-left: auto;
+  }
+}
+
+.x-logo {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+
+/* Phones: the four links stay on one line by narrowing the letters
+   (Archivo's width axis) rather than breaking "Battle Room" in two. */
+@media (max-width: 429px) {
+  .nav a {
+    font-stretch: 100%;
+  }
+}
+
+@media (max-width: 399px) {
+  .nav {
+    column-gap: 0.875rem;
+  }
+
+  .nav a {
+    font-stretch: 92%;
+  }
+}
+
+/* The smallest phones (320px). */
+@media (max-width: 359px) {
+  .nav a {
+    font-size: 0.875rem;
+    font-stretch: 85%;
+  }
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-stretch: 125%;
+  font-weight: 520;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+}
+
+.wordmark svg {
+  width: 1.75em;
+  height: 1.75em;
+  margin-left: -0.3em;
+}
+
+/* The ".ai" of the domain, in the pulsar's beam blue against the white name. */
+.wordmark .tld {
+  color: var(--beam);
+  font-weight: 440;
+}
+
+/* The release stage beside the name (site.config.mjs `stage`). */
+.wordmark .stage {
+  padding: 0.1875rem 0.4375rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--beam);
+  font-size: 0.625rem;
+  font-weight: 560;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* Message --------------------------------------------------------------- */
+
+.message {
+  position: relative;
+  z-index: 2;
+  align-self: end;
+  max-width: 54rem;
+  padding: 2rem var(--gutter) clamp(2.75rem, 11vh, 8rem);
+}
+
+.message h1 {
+  margin: 0 0 0.42em;
+  font-size: clamp(2.75rem, 1.1rem + 6.6vw, 7.25rem);
+  font-stretch: 125%;
+  font-weight: 200;
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+/* Over the sky the copy carries a dark edge of its own. It cannot be seen
+   against the dark, and keeps the letters apart from the star or a beam when
+   one is behind them. */
+.has-sky .message :is(h1, .lede) {
+  text-shadow:
+    0 0 0.07em rgb(0 0 0 / 0.6),
+    0 0 0.32em rgb(0 0 0 / 0.5);
+}
+
+.has-sky .masthead :is(.wordmark, .nav a) {
+  text-shadow:
+    0 0 2px rgb(0 0 0 / 0.7),
+    0 0 0.5625rem rgb(0 0 0 / 0.6);
+}
+
+.lede {
+  max-width: 33em;
+  margin: 0 0 2.25rem;
+  color: var(--dust);
+  font-size: clamp(1.0625rem, 0.96rem + 0.42vw, 1.3125rem);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.lede code {
+  padding: 0.08em 0.38em;
+  border-radius: 0.1875rem;
+  background: rgb(169 200 255 / 0.09);
+  color: var(--ink);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.875rem;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3.25rem;
+  padding: 0 1.625rem;
+  border-radius: 0.1875rem;
+  background: var(--ink);
+  color: #000;
+  font-size: 1rem;
+  font-stretch: 112%;
+  font-weight: 580;
+  letter-spacing: 0.005em;
+  text-decoration: none;
+  box-shadow: 0 0 0 1px rgb(246 249 255 / 0.5);
+  transition: background-color 0.2s ease;
+}
+
+.cta:hover {
+  background: var(--flare);
+}
+
+.cta:active {
+  translate: 0 1px;
+}
+
+.home-link {
+  color: var(--ink);
+  font-size: 1rem;
+  text-decoration: underline;
+  text-decoration-color: rgb(169 200 255 / 0.45);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28em;
+  transition: text-decoration-color 0.2s ease;
+}
+
+.home-link:hover {
+  text-decoration-color: var(--beam);
+}
+
+:focus-visible {
+  outline: 2px solid var(--beam);
+  outline-offset: 0.25rem;
+  border-radius: 0.1875rem;
+}
+
+@media (max-width: 520px) {
+  .cta {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Shared by the arena pages ---------------------------------------------- */
+
+[hidden] {
+  display: none !important;
+}
+
+/* Standings the Worker wrote into the page for readers without JavaScript.
+   With it, they wait out of sight until src/leaderboard.js has live numbers. */
+.js [data-prerendered] {
+  display: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.app main {
+  position: relative;
+  z-index: 2;
+  align-self: start;
+}
+
+/* A key you can press instead of clicking. Hidden where there's no keyboard. */
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.75em;
+  height: 1.75em;
+  padding: 0 0.4em;
+  border: 1px solid var(--line);
+  border-radius: 0.1875rem;
+  color: var(--dust);
+  font: inherit;
+  font-size: 0.75em;
+  font-stretch: 82%;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.cta kbd {
+  border-color: rgb(0 0 0 / 0.28);
+  color: rgb(0 0 0 / 0.62);
+}
+
+@media (hover: none) {
+  kbd {
+    display: none;
+  }
+}
+
+button.cta {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.cta:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.quiet-button,
+.status a,
+.board-note a,
+.answer a,
+.prose a {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(169 200 255 / 0.45);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28em;
+  cursor: pointer;
+  transition: text-decoration-color 0.2s ease;
+}
+
+:is(.quiet-button, .status a, .board-note a, .answer a, .prose a):hover {
+  text-decoration-color: var(--beam);
+}
+
+.page-head h1,
+.prose h1 {
+  margin: 0 0 0.4em;
+  font-size: clamp(2.5rem, 1.4rem + 4.4vw, 5.25rem);
+  font-stretch: 125%;
+  font-weight: 200;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.page-lede {
+  max-width: 40em;
+  margin: 0 0 2.75rem;
+  color: var(--dust);
+  font-size: clamp(1.0625rem, 0.98rem + 0.3vw, 1.25rem);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.board,
+.faq,
+.model,
+.prose {
+  padding: clamp(0.5rem, 2vh, 1.75rem) var(--gutter) 6rem;
+}
+
+.credit-who {
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+a.credit-who {
+  text-decoration: underline;
+  text-decoration-color: rgb(169 200 255 / 0.45);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+}
+
+a.credit-who:hover {
+  text-decoration-color: var(--beam);
+}
+
+.credit-who svg {
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.38em;
+  fill: currentColor;
+  vertical-align: -0.1em;
+}
+
+/* Vote page --------------------------------------------------------------- */
+
+/* Two square plates side by side, and under them one row of answers. The
+   plates are as big as the window allows while the whole matchup, answers
+   included, stays on screen. */
+.arena {
+  --gap: clamp(0.875rem, 1.6vw, 1.5rem);
+  --plate: max(16.25rem, min(calc((100vw - 2 * var(--gutter) - var(--gap)) / 2), calc(100svh - 25.625rem), 42.5rem));
+  padding: 0 var(--gutter) 2.25rem;
+}
+
+.brief {
+  max-width: max(calc(2 * var(--plate) + var(--gap)), 52rem);
+  margin-bottom: clamp(1.125rem, 2.8vh, 1.875rem);
+}
+
+.brief-lead {
+  margin: 0 0 0.3rem;
+  color: var(--dust);
+  font-size: 1rem;
+}
+
+.brief-prompt {
+  margin: 0;
+  min-height: 1.05em;
+  /* Smaller in a short window, to leave the height to the drawings. */
+  font-size: clamp(1.375rem, min(1.05rem + 2.2vw, 5.5svh), 3.125rem);
+  font-stretch: 125%;
+  font-weight: 240;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.bench {
+  display: grid;
+  grid-template-columns: var(--plate) var(--plate);
+  grid-template-areas:
+    'left right'
+    'foot-left foot-right'
+    'ballot ballot';
+  gap: 1.125rem var(--gap);
+  width: max-content;
+}
+
+.plate {
+  position: relative;
+  margin: 0;
+}
+
+.plate[data-side='left'] {
+  grid-area: left;
+}
+
+.plate[data-side='right'] {
+  grid-area: right;
+}
+
+.plate-view {
+  display: block;
+  width: var(--plate);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0.1875rem;
+  overflow: hidden;
+  background: var(--paper);
+  cursor: zoom-in;
+  transition:
+    background-color 0.25s ease,
+    opacity 0.3s ease,
+    filter 0.3s ease,
+    box-shadow 0.2s ease;
+}
+
+.plate-view img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: opacity 0.25s ease;
+}
+
+.arena[data-state='loading'] .plate-view {
+  background: var(--wash);
+  cursor: default;
+}
+
+.arena[data-state='loading'] .plate-view img {
+  opacity: 0;
+}
+
+/* Pointing at an answer shows what it says about each drawing: a faint ring
+   on the ones it calls good, a step back for the ones it calls bad. The ring
+   stands off the drawing by a black gap, or it is lost against a white one. */
+.arena[data-state='ready']:has(.vote[data-outcome='left']:is(:hover, :focus-visible)) .plate[data-side='left'] .plate-view,
+.arena[data-state='ready']:has(.vote[data-outcome='right']:is(:hover, :focus-visible)) .plate[data-side='right'] .plate-view,
+.arena[data-state='ready']:has(.vote[data-outcome='tie']:is(:hover, :focus-visible)) .plate-view {
+  box-shadow:
+    0 0 0 2px var(--void),
+    0 0 0 0.25rem rgb(169 200 255 / 0.6);
+}
+
+.arena[data-state='ready']:has(.vote[data-outcome='both_bad']:is(:hover, :focus-visible)) .plate-view {
+  opacity: 0.72;
+}
+
+/* Once you answer: what you called good is ringed, the rest steps back. */
+.arena[data-outcome='left'] .plate[data-side='left'] .plate-view,
+.arena[data-outcome='right'] .plate[data-side='right'] .plate-view,
+.arena[data-outcome='tie'] .plate-view {
+  box-shadow:
+    0 0 0 2px var(--void),
+    0 0 0 0.25rem var(--beam);
+}
+
+.arena[data-outcome='left'] .plate[data-side='right'] .plate-view,
+.arena[data-outcome='right'] .plate[data-side='left'] .plate-view {
+  opacity: 0.45;
+}
+
+.arena[data-outcome='both_bad'] .plate-view {
+  opacity: 0.45;
+  filter: saturate(0.35);
+}
+
+.arena[data-outcome] .plate-view:is(:hover, :focus-visible) {
+  opacity: 1;
+  filter: none;
+}
+
+/* The tag in a plate's corner: a lit star for your pick, a green one for
+   both good, a red cross for both bad. */
+.verdict {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+  margin: 0;
+  padding: 0.3125rem 0.6875rem 0.3125rem 0.5625rem;
+  border-radius: 0.1875rem;
+  background: #000;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-stretch: 112%;
+  font-weight: 560;
+  line-height: 1.3;
+  pointer-events: none;
+  animation: verdict-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.verdict-mark {
+  width: 0.6875rem;
+  height: 0.6875rem;
+  clip-path: var(--star);
+  background: var(--flare);
+}
+
+.arena[data-outcome='both_bad'] .verdict {
+  color: var(--dust);
+}
+
+.arena[data-outcome='tie'] .verdict-mark {
+  background: var(--good);
+}
+
+.arena[data-outcome='both_bad'] .verdict-mark {
+  clip-path: var(--cross);
+  background: var(--bad);
+}
+
+@keyframes verdict-in {
+  from {
+    opacity: 0;
+    translate: 0 -0.25rem;
+  }
+}
+
+/* The answers, under the plates. Each pick sits under its own drawing and
+   the two that favour neither sit centred beneath; where the plates are
+   wide enough, all four share one row with the even pair in the middle.
+   Skip goes last, since it isn't an answer. */
+.ballot {
+  grid-area: ballot;
+  container-type: inline-size;
+}
+
+.ballot-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    'left right'
+    'even even'
+    'skip skip';
+  gap: 0.625rem var(--gap);
+}
+
+.ballot .vote[data-outcome='left'] {
+  grid-area: left;
+}
+
+.ballot .vote[data-outcome='right'] {
+  grid-area: right;
+}
+
+.ballot-even {
+  grid-area: even;
+  display: flex;
+  justify-content: center;
+  gap: 0.625rem;
+}
+
+@container (min-width: 43.75rem) {
+  .ballot-grid {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas:
+      'left even right'
+      '. skip .';
+    column-gap: 0.625rem;
+  }
+}
+
+.vote {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0 1.125rem;
+  border: 1px solid rgb(238 242 250 / 0.3);
+  border-radius: 0.1875rem;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-stretch: 112%;
+  font-weight: 540;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.vote:hover:not(:disabled) {
+  border-color: var(--beam);
+  background: var(--wash);
+}
+
+.vote:active:not(:disabled) {
+  translate: 0 1px;
+}
+
+.vote:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* The answer on its way stays lit while the others wait. */
+.arena[data-outcome='left'] .vote[data-outcome='left'],
+.arena[data-outcome='right'] .vote[data-outcome='right'],
+.arena[data-outcome='tie'] .vote[data-outcome='tie'],
+.arena[data-outcome='both_bad'] .vote[data-outcome='both_bad'] {
+  opacity: 1;
+  border-color: var(--beam);
+  background: var(--wash);
+}
+
+/* Both good / both bad: quieter than a pick, marked with two green stars
+   or two red crosses. */
+.vote-even {
+  gap: 0.5rem;
+  width: auto;
+  padding: 0 1rem;
+  border-color: var(--line);
+  color: var(--dust);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.vote-even:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.pair {
+  display: inline-flex;
+  gap: 0.1875rem;
+}
+
+.pair i {
+  width: 0.625rem;
+  height: 0.625rem;
+  clip-path: var(--star);
+  background: var(--good);
+}
+
+.pair-bad i {
+  width: 0.5625rem;
+  height: 0.5625rem;
+  clip-path: var(--cross);
+  background: var(--bad);
+}
+
+.skip-pair {
+  grid-area: skip;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  color: var(--dust);
+  font-size: 0.9375rem;
+  text-decoration-color: transparent;
+}
+
+.skip-pair:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.skip-pair:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* After a vote: the next matchup, where the answers were. */
+.after {
+  grid-area: ballot;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+/* One line for every model's reasoning setting, in place of a label on each name. */
+.effort-note {
+  margin: 0;
+  color: var(--dust);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.board-note .effort-note {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.next {
+  justify-content: center;
+  gap: 0.625rem;
+  min-width: min(100%, 18.75rem);
+  white-space: nowrap;
+}
+
+.foot[data-side='left'] {
+  grid-area: foot-left;
+}
+
+.foot[data-side='right'] {
+  grid-area: foot-right;
+}
+
+.arena:not([data-state='revealed']) .foot {
+  display: none;
+}
+
+/* A drawing's SVG code, in place of the picture, once its model is shown. */
+.plate-code {
+  width: var(--plate);
+  aspect-ratio: 1;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  user-select: text;
+}
+
+.plate-code[hidden],
+.plate.is-code :is(.plate-view, .verdict) {
+  display: none;
+}
+
+.identity-code {
+  margin-top: 0.75rem;
+  min-height: 2rem;
+}
+
+.identity-code .switch-label {
+  font-size: 0.9375rem;
+}
+
+/* Beside the switch where there is room, under it on a phone's narrow column. */
+.identity-share {
+  margin: 0.75rem 0 0 1.5rem;
+  min-height: 2rem;
+  font-size: 0.9375rem;
+  vertical-align: middle;
+}
+
+.identity-code {
+  vertical-align: middle;
+}
+
+.identity-model {
+  margin: 0;
+  font-size: 1.4375rem;
+  font-stretch: 118%;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+}
+
+.identity-credit {
+  margin: 0.25rem 0 0;
+  color: var(--dust);
+  font-size: 0.9375rem;
+}
+
+.status {
+  max-width: 46rem;
+  min-height: 1.5em;
+  margin: 0.875rem 0 0;
+  color: var(--dust);
+  font-size: 0.9375rem;
+}
+
+/* The bot check (src/check.js). It takes no room unless Turnstile needs the
+   visitor to do something. */
+.check {
+  display: flex;
+  justify-content: center;
+  /* Centred under the drawings, not the window. */
+  width: min(100%, 2 * var(--plate) + var(--gap));
+  margin: 0.875rem 0 0;
+}
+
+.check[hidden] {
+  display: none;
+}
+
+.status-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.875rem;
+  margin-top: 1.375rem;
+}
+
+/* Nothing to deal: the heading carries the message on its own. */
+.arena:is([data-state='empty'], [data-state='finished'], [data-state='failed']) :is(.bench, .brief-lead) {
+  display: none;
+}
+
+.arena:is([data-state='empty'], [data-state='finished'], [data-state='failed']) .brief {
+  margin-top: clamp(1.5rem, 12vh, 7.5rem);
+}
+
+.arena:is([data-state='empty'], [data-state='finished'], [data-state='failed']) .status {
+  font-size: 1.0625rem;
+}
+
+.loupe {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 1.25rem var(--gutter) 1.75rem;
+  border: 0;
+  background: #000;
+  color: var(--ink);
+}
+
+.loupe[open] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  gap: 1rem;
+}
+
+.loupe-bar {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  width: min(100%, 100dvh - 7rem);
+  font-size: 0.9375rem;
+}
+
+.loupe-name {
+  margin: 0 auto 0 0;
+  font-size: 1.125rem;
+  font-stretch: 118%;
+}
+
+#loupe-image {
+  align-self: center;
+  width: min(100%, 100dvh - 7rem);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 0.1875rem;
+  background: var(--paper);
+  object-fit: contain;
+}
+
+/* Desktop: src/arena.js measures the window and each drawing's shape, then
+   sizes the pair as large as fits between the prompt and the answers, which
+   stay underneath. Each drawing keeps its own shape, so the paper sits only
+   behind the drawing and a wide one isn't boxed into a square with white
+   bands. Each gets the same box, half the width by the room's height, and
+   the pair, prompt and answers are centred in the window. */
+@media (min-width: 761px) {
+  /* The stage is at least wide enough for the answers to sit in one line,
+     so small drawings don't stack them into a taller grid. */
+  .arena[data-fit] {
+    --plate: var(--col);
+    --stage: max(var(--wl) + var(--gap) + var(--wr), min(100%, 46rem));
+  }
+
+  .arena[data-fit] :is(.brief, .bench, .check, .status) {
+    margin-inline: auto;
+  }
+
+  .arena[data-fit] :is(.brief, .status) {
+    width: var(--stage);
+    max-width: none;
+  }
+
+  .arena[data-fit] .bench {
+    grid-template-columns: minmax(var(--wl), 1fr) minmax(var(--wr), 1fr);
+    grid-template-rows: var(--row) auto auto;
+    width: var(--stage);
+  }
+
+  .arena[data-fit]:not([data-state='revealed']) .bench {
+    row-gap: 0.5625rem;
+  }
+
+  /* The pair keeps together, meeting at the middle. */
+  .arena[data-fit] .plate {
+    align-self: center;
+  }
+
+  .arena[data-fit] :is(.plate, .foot)[data-side='left'] {
+    justify-self: end;
+  }
+
+  .arena[data-fit] :is(.plate, .foot)[data-side='right'] {
+    justify-self: start;
+  }
+
+  .arena[data-fit] .plate[data-side='left'] {
+    --w: var(--wl);
+    --h: var(--hl);
+  }
+
+  .arena[data-fit] .plate[data-side='right'] {
+    --w: var(--wr);
+    --h: var(--hr);
+  }
+
+  .arena[data-fit] .plate-view {
+    width: var(--w);
+    height: var(--h);
+    aspect-ratio: auto;
+  }
+
+  .arena[data-fit] .plate-code {
+    width: var(--w);
+    height: var(--h);
+    aspect-ratio: auto;
+  }
+
+  .arena[data-fit] .foot[data-side='left'] {
+    width: var(--wl);
+  }
+
+  .arena[data-fit] .foot[data-side='right'] {
+    width: var(--wr);
+  }
+}
+
+/* On a phone the two drawings still sit side by side, smaller; a tap opens one full screen. */
+@media (max-width: 760px) {
+  .arena {
+    --plate: 100%;
+  }
+
+  .brief-prompt {
+    font-size: clamp(1.5rem, 1rem + 2.6vw, 2rem);
+  }
+
+  .bench {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.75rem 0.625rem;
+    width: 100%;
+  }
+
+  .ballot-grid {
+    column-gap: 0.625rem;
+  }
+
+  .ballot-even .vote {
+    flex: 1;
+  }
+
+  .vote {
+    min-height: 3.5rem;
+    padding: 0 0.625rem;
+    font-size: 1rem;
+  }
+
+  .vote-even {
+    min-height: 3rem;
+    font-size: 0.9375rem;
+  }
+
+  .verdict {
+    top: 0.5rem;
+    left: 0.5rem;
+    padding: 0.25rem 0.5625rem 0.25rem 0.4375rem;
+    font-size: 0.8125rem;
+  }
+
+  .next {
+    width: 100%;
+  }
+
+  /* Each name stays on one line under its own drawing, cut short if it must be. */
+  .identity-model {
+    overflow: hidden;
+    font-size: 1rem;
+    font-stretch: 105%;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .identity[data-side='left'] .identity-model::before {
+    content: 'A  ';
+    color: var(--dust);
+  }
+
+  .identity[data-side='right'] .identity-model::before {
+    content: 'B  ';
+    color: var(--dust);
+  }
+
+  .identity-credit {
+    font-size: 0.875rem;
+  }
+
+  .identity-share:not([hidden]) {
+    display: block;
+    margin: 0.25rem 0 0;
+  }
+}
+
+/* Leaderboard ------------------------------------------------------------- */
+
+.standings {
+  width: 100%;
+  max-width: 80rem;
+  border-collapse: collapse;
+}
+
+.standings :is(th, td) {
+  padding: 1rem 1.5rem 1rem 0;
+  font-weight: inherit;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.standings thead th {
+  padding-block: 0 0.625rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--dust);
+  font-size: 0.875rem;
+  font-weight: 480;
+  white-space: nowrap;
+}
+
+.standings tbody tr {
+  border-bottom: 1px solid var(--line);
+}
+
+.col-rank {
+  width: 5rem;
+}
+
+/* The rank is the one big figure on the page. */
+.rank {
+  font-size: 2.125rem;
+  font-stretch: 125%;
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.model-name {
+  display: block;
+  font-size: 1.125rem;
+  font-stretch: 112%;
+  font-weight: 540;
+}
+
+/* The name leads to the model's own page, and looks as it did before it was a link. */
+.standings a.model-name {
+  width: fit-content;
+  color: inherit;
+  text-decoration: none;
+}
+
+.standings a.model-name:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-decoration-color: var(--beam);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28em;
+}
+
+.model-provider {
+  display: block;
+  color: var(--dust);
+  font-size: 0.875rem;
+}
+
+/* Under a pre-release model's name: a test model, and who made it. */
+.test-note {
+  display: block;
+  margin: 0.125rem 0 0;
+  color: var(--beam);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.page-head .test-note {
+  margin: -0.5rem 0 1.25rem;
+  font-size: 0.8125rem;
+}
+
+.col-rating {
+  width: 10.5rem;
+  white-space: nowrap;
+}
+
+.rating {
+  font-size: 1.375rem;
+  font-weight: 380;
+  font-variant-numeric: tabular-nums;
+}
+
+.rating-range {
+  margin-left: 0.6em;
+  color: var(--dust);
+  font-size: 0.875rem;
+  font-stretch: 82%;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every row's beam is drawn on the same scale, so overlap is real overlap. */
+.col-span {
+  width: 44%;
+  min-width: 13.75rem;
+}
+
+td.col-span {
+  overflow: clip;
+}
+
+.track {
+  position: relative;
+  display: block;
+  height: 1.75rem;
+  margin: 0 0.5rem;
+}
+
+.tick {
+  position: absolute;
+  top: -3.75rem;
+  bottom: -3.75rem;
+  width: 1px;
+  background: rgb(169 200 255 / 0.11);
+}
+
+.axis {
+  position: relative;
+  display: block;
+  height: 1.3em;
+  margin: 0 0.5rem;
+}
+
+.axis-label {
+  position: absolute;
+  translate: -50% 0;
+  font-stretch: 82%;
+  font-variant-numeric: tabular-nums;
+}
+
+.beam {
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: linear-gradient(to right, rgb(255 255 255 / 0.28), var(--flare) var(--at), rgb(255 255 255 / 0.28));
+}
+
+/* The rating: a star with a faint halo, where the beam is brightest. */
+.beam::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: var(--at);
+  width: 0.5625rem;
+  height: 0.5625rem;
+  margin: -0.2813rem 0 0 -0.2813rem;
+  border-radius: 50%;
+  background: var(--flare);
+  box-shadow: 0 0 0 0.25rem rgb(255 255 255 / 0.14);
+}
+
+.is-provisional .beam {
+  background: repeating-linear-gradient(to right, rgb(255 255 255 / 0.5) 0 0.25rem, transparent 0.25rem 0.5625rem);
+}
+
+.is-provisional .beam::after {
+  border: 1.5px solid var(--flare);
+  background: var(--void);
+  box-shadow: none;
+}
+
+.is-provisional .model-name {
+  font-weight: 440;
+}
+
+.standings :is(.col-votes, .col-rate) {
+  width: 6.5rem;
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.standings .col-rate {
+  padding-right: 0;
+}
+
+.standings .divider {
+  border-bottom: 1px solid var(--line);
+}
+
+.standings .divider th {
+  padding: 2.5rem 0 0.625rem;
+  color: var(--dust);
+  font-size: 0.875rem;
+  font-weight: 480;
+}
+
+.board-note {
+  max-width: 44em;
+  margin: 1.75rem 0 0;
+  color: var(--dust);
+  font-size: 0.9375rem;
+  text-wrap: pretty;
+}
+
+/* Who sponsors the site, under the leaderboard: always labelled. */
+.sponsor-line {
+  max-width: 44em;
+  margin: 1.25rem 0 0;
+  color: var(--dust);
+  font-size: 0.9375rem;
+}
+
+.sponsor-label {
+  margin-right: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 560;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sponsor a {
+  color: var(--ink);
+}
+
+.sponsor-why {
+  margin-left: 0.75rem;
+  white-space: nowrap;
+}
+
+.prose .audience {
+  margin: 1.5rem 0 0.75rem;
+}
+
+/* The leaderboard's front chart (src/leads.js) ---------------------------- */
+
+.leads {
+  --leads-cols: 3rem minmax(9rem, 15rem) minmax(0, 1fr) 4.5rem;
+  position: relative;
+  max-width: 80rem;
+  margin: 0 0 4rem;
+}
+
+.leads[hidden] {
+  display: none;
+}
+
+.leads-head {
+  margin: 0 0 1.875rem;
+}
+
+.leads-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.2vw, 2.25rem);
+  font-stretch: 118%;
+  font-weight: 380;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.leads-sub {
+  max-width: 46em;
+  margin: 0.625rem 0 0;
+  color: var(--dust);
+  font-size: 1rem;
+  text-wrap: pretty;
+}
+
+.leads-scale,
+.lead-row {
+  display: grid;
+  grid-template-columns: var(--leads-cols);
+  column-gap: 1.25rem;
+  align-items: center;
+}
+
+.leads-axis {
+  position: relative;
+  grid-column: 3;
+  height: 1.5em;
+  color: var(--dust);
+  font-size: 0.8125rem;
+}
+
+.leads-tick {
+  position: absolute;
+  translate: -50% 0;
+  font-stretch: 82%;
+  font-variant-numeric: tabular-nums;
+}
+
+.leads-rows {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.lead-row {
+  position: relative;
+  min-height: 3.625rem;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.15s ease;
+}
+
+.lead-row:is(:hover, .is-open) {
+  background: var(--wash);
+}
+
+.lead-row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--beam);
+}
+
+.lead-rank {
+  position: relative;
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.75rem;
+  font-stretch: 125%;
+  font-weight: 200;
+  line-height: 1;
+}
+
+/* A rank several models share: a bracket down the rank column. */
+.lead-row.is-shared .lead-rank::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: 0;
+  bottom: -1px;
+  width: 0.375rem;
+  border-right: 1px solid rgb(169 200 255 / 0.55);
+}
+
+.lead-row.is-shared.tier-first .lead-rank::after {
+  top: 22%;
+  border-top: 1px solid rgb(169 200 255 / 0.55);
+  border-top-right-radius: 0.1875rem;
+}
+
+.lead-row.is-shared.tier-last .lead-rank::after {
+  bottom: 22%;
+  border-bottom: 1px solid rgb(169 200 255 / 0.55);
+  border-bottom-right-radius: 0.1875rem;
+}
+
+.lead-name {
+  min-width: 0;
+  padding: 0.5rem 0;
+}
+
+.lead-model {
+  display: block;
+  font-size: 1.0625rem;
+  font-stretch: 112%;
+  font-weight: 540;
+  overflow-wrap: anywhere;
+}
+
+.lead-provider {
+  display: block;
+  color: var(--dust);
+  font-size: 0.8125rem;
+}
+
+.lead-plot {
+  position: relative;
+  align-self: stretch;
+}
+
+.lead-grid,
+.lead-average {
+  position: absolute;
+  top: 0;
+  bottom: -1px;
+}
+
+.lead-grid {
+  width: 1px;
+  background: rgb(169 200 255 / 0.09);
+}
+
+.lead-average {
+  border-left: 1px dashed rgb(169 200 255 / 0.42);
+}
+
+.lead-beam {
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: linear-gradient(to right, rgb(255 255 255 / 0.28), var(--flare) var(--at, 50%), rgb(255 255 255 / 0.28));
+}
+
+/* Every ranked model is a star on the scale. */
+.lead-dot {
+  position: absolute;
+  top: 50%;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  margin: -0.2813rem 0 0 -0.2813rem;
+  border-radius: 50%;
+  background: var(--flare);
+  box-shadow: 0 0 0 0.25rem rgb(255 255 255 / 0.14);
+}
+
+/* A beam that runs off the left of the chart fades out there. */
+.lead-beam.is-cut {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  mask-image: linear-gradient(to right, transparent, #000 1.5rem);
+}
+
+/* A model rated further down than the chart reaches: an arrow at its edge. */
+.lead-off {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: -0.25rem;
+  border-bottom: 1.5px solid var(--dust);
+  border-left: 1.5px solid var(--dust);
+  rotate: 45deg;
+}
+
+.lead-row.is-provisional .lead-beam {
+  background: repeating-linear-gradient(to right, rgb(255 255 255 / 0.5) 0 0.25rem, transparent 0.25rem 0.5625rem);
+}
+
+.lead-row.is-provisional .lead-dot {
+  border: 1.5px solid var(--flare);
+  background: var(--void);
+  box-shadow: none;
+}
+
+.lead-row.is-provisional .lead-model {
+  font-weight: 440;
+}
+
+.lead-value {
+  font-size: 1.125rem;
+  font-weight: 380;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.leads-divider {
+  padding: 1.75rem 0 0.5rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--dust);
+  font-size: 0.875rem;
+}
+
+.leads-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.375rem;
+  margin: 1.125rem 0 0;
+  color: var(--dust);
+  font-size: 0.875rem;
+}
+
+.leads-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.key-dot {
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border-radius: 50%;
+  background: var(--flare);
+  box-shadow: 0 0 0 0.25rem rgb(255 255 255 / 0.14);
+}
+
+.key-beam {
+  width: 1.75rem;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(to right, rgb(255 255 255 / 0.28), var(--flare), rgb(255 255 255 / 0.28));
+}
+
+.key-average {
+  height: 0.875rem;
+  border-left: 1px dashed rgb(169 200 255 / 0.6);
+}
+
+.leads-hint {
+  max-width: 46em;
+  margin: 0.375rem 0 0;
+  color: var(--dust);
+  font-size: 0.875rem;
+  text-wrap: pretty;
+}
+
+/* A model's numbers, under its row. */
+.leads-tip {
+  position: absolute;
+  z-index: 20;
+  width: min(21.25rem, 100%);
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  background: #000;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.6),
+    0 1.125rem 3rem rgb(0 0 0 / 0.7);
+  font-size: 0.875rem;
+}
+
+.leads-tip[hidden] {
+  display: none;
+}
+
+.tip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.625rem;
+  margin: 0;
+}
+
+.tip-value {
+  font-size: 1.5rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.tip-name {
+  color: var(--dust);
+}
+
+.tip-facts,
+.tip-vs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tip-facts {
+  margin-top: 0.375rem;
+  line-height: 1.6;
+}
+
+.tip-label {
+  margin: 0.75rem 0 0.25rem;
+  color: var(--dust);
+  font-size: 0.8125rem;
+}
+
+.tip-vs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--dust);
+  line-height: 1.6;
+}
+
+.tip-vs li.is-ahead {
+  color: var(--ink);
+}
+
+.tip-chance {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The chart carries the beams on the leaderboard page; the table keeps the numbers. */
+.board .standings .col-span {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .leads {
+    --leads-cols: 2.25rem minmax(0, 1fr) auto;
+  }
+
+  .leads-axis {
+    grid-column: 2 / span 2;
+  }
+
+  .lead-row {
+    grid-template-areas:
+      'rank name value'
+      'rank plot plot';
+    column-gap: 0.75rem;
+    row-gap: 0.25rem;
+    padding: 0.625rem 0 0.75rem;
+  }
+
+  .lead-rank {
+    grid-area: rank;
+    font-size: 1.5rem;
+  }
+
+  .lead-name {
+    grid-area: name;
+    padding: 0;
+  }
+
+  .lead-provider {
+    display: none;
+  }
+
+  .lead-value {
+    grid-area: value;
+  }
+
+  .lead-plot {
+    grid-area: plot;
+    height: 1.375rem;
+  }
+}
+
+@media (max-width: 820px) {
+  .standings thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .standings tbody tr:not(.divider) {
+    display: grid;
+    grid-template-columns: 3rem 1fr auto;
+    grid-template-areas:
+      'rank model rating'
+      'plot plot plot';
+    align-items: center;
+    padding: 0.875rem 0 0.5rem;
+  }
+
+  .standings tbody :is(th, td) {
+    width: auto;
+    padding: 0;
+  }
+
+  .standings tbody .col-rank {
+    grid-area: rank;
+  }
+
+  .standings tbody .col-model {
+    grid-area: model;
+  }
+
+  .standings tbody .col-rating {
+    grid-area: rating;
+    text-align: right;
+  }
+
+  .standings tbody .col-span {
+    grid-area: plot;
+    min-width: 0;
+  }
+
+  .standings tbody :is(.col-votes, .col-rate) {
+    display: none;
+  }
+
+  .rank {
+    font-size: 1.75rem;
+  }
+
+  .rating-range {
+    display: block;
+    margin: 0;
+  }
+
+  .track {
+    margin: 0.375rem 0.375rem 0;
+  }
+}
+
+/* Forms ------------------------------------------------------------------- */
+
+.field {
+  display: grid;
+  /* One column that stays the width it is given: a long unbroken word in a
+     hint or a quoted request wraps instead of pushing the page sideways. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field > label,
+.field > legend {
+  padding: 0;
+  font-size: 0.9375rem;
+  font-stretch: 106%;
+  font-weight: 540;
+}
+
+.field > legend {
+  margin-bottom: 0.5rem;
+}
+
+.optional {
+  margin-left: 0.4em;
+  color: var(--dust);
+  font-weight: 400;
+}
+
+/* A field is a line to write on, not a box. The rule under it catches the
+   light, left to right, when the field has focus. */
+.field :is(input[type='text'], input[type='password']),
+.field select {
+  --rule: rgb(238 242 250 / 0.28);
+  appearance: none;
+  width: 100%;
+  min-height: 2.875rem;
+  padding: 0.5625rem 0 0.625rem;
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(90deg, var(--flare), var(--beam) 45%, rgb(169 200 255 / 0.3)) left bottom / 0% 2px no-repeat,
+    linear-gradient(var(--rule), var(--rule)) left bottom / 100% 1px no-repeat;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.0625rem;
+  text-overflow: ellipsis;
+  transition: background-size 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* The menu's arrow is drawn, so every browser shows the same one. */
+.field select {
+  padding-right: 1.75rem;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.25l4 4 4-4' fill='none' stroke='%23eef2fa' stroke-width='1.1'/%3E%3C/svg%3E") right 2px center / 0.75rem no-repeat,
+    linear-gradient(90deg, var(--flare), var(--beam) 45%, rgb(169 200 255 / 0.3)) left bottom / 0% 2px no-repeat,
+    linear-gradient(var(--rule), var(--rule)) left bottom / 100% 1px no-repeat;
+  cursor: pointer;
+}
+
+.field select option {
+  background: #000;
+  color: var(--ink);
+}
+
+/* Where the browser lets the open menu be styled, it's ours too: black,
+   hairlined, with the star against the chosen line. */
+@supports (appearance: base-select) {
+  .field select,
+  .field select::picker(select) {
+    appearance: base-select;
+  }
+
+  .field select {
+    align-items: center;
+  }
+
+  .field select::picker-icon {
+    display: none;
+  }
+
+  .field select::picker(select) {
+    margin-top: 0.5rem;
+    padding: 0.375rem 0;
+    border: 1px solid var(--line);
+    border-top-color: rgb(246 249 255 / 0.7);
+    border-radius: 2px;
+    background: #000;
+    box-shadow: 0 1.5rem 3.75rem rgb(0 0 0 / 0.9);
+  }
+
+  .field select option {
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    color: var(--dust);
+    font-size: 1rem;
+    cursor: pointer;
+  }
+
+  .field select option:is(:hover, :focus-visible) {
+    outline: none;
+    background: var(--wash);
+    color: var(--ink);
+  }
+
+  .field select option:checked {
+    color: var(--ink);
+  }
+
+  .field select option::checkmark {
+    content: '';
+    width: 0.75rem;
+    height: 0.75rem;
+    background: var(--flare);
+    clip-path: var(--star);
+  }
+}
+
+.field textarea {
+  width: 100%;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid rgb(238 242 250 / 0.22);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  transition: border-color 0.2s ease;
+}
+
+.field :is(input[type='text'], input[type='password']):hover,
+.field select:hover {
+  --rule: rgb(238 242 250 / 0.55);
+}
+
+.field textarea:hover {
+  border-color: rgb(238 242 250 / 0.45);
+}
+
+.field :is(input[type='text'], input[type='password']):focus-visible,
+.field select:focus-visible {
+  outline: none;
+  background-size:
+    100% 2px,
+    100% 1px;
+}
+
+.field select:focus-visible {
+  background-size:
+    0.75rem,
+    100% 2px,
+    100% 1px;
+}
+
+.field textarea:focus-visible {
+  outline: none;
+  border-color: var(--beam);
+  border-top-color: var(--flare);
+}
+
+.field ::placeholder {
+  color: rgb(140 149 168 / 0.75);
+}
+
+/* Code is the one place a monospace face belongs. */
+.field textarea {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.hint {
+  margin: 0;
+  color: var(--dust);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.file-pick {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: rgb(169 200 255 / 0.45);
+  text-underline-offset: 0.24em;
+  cursor: pointer;
+}
+
+button.file-pick {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+}
+
+/* Radio buttons and checkboxes. The real input is still there for the
+   keyboard and for screen readers; what shows is the star. A choice not
+   taken is a speck, and the one taken opens into four points. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 1.875rem;
+}
+
+.choices label,
+.pad-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+:is(.choices, .pad-check, .switch) input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: var(--dust);
+  transition: color 0.2s ease;
+}
+
+.mark::before {
+  content: '';
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+  clip-path: var(--star);
+  scale: 0.3;
+  transition: scale 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+label:hover > .mark,
+input:checked + .mark {
+  color: var(--ink);
+}
+
+input:checked + .mark::before {
+  background: var(--flare);
+  scale: 1;
+}
+
+input:focus-visible + .mark {
+  outline: 2px solid var(--beam);
+  outline-offset: 0.3125rem;
+  border-radius: 2px;
+}
+
+/* A checkbox keeps its square, and the star lands inside it. */
+.mark-box::before {
+  box-sizing: border-box;
+  border: 1px solid rgb(238 242 250 / 0.4);
+  border-radius: 2px;
+  background: none;
+  clip-path: none;
+  scale: 1;
+  transition: border-color 0.2s ease;
+}
+
+.mark-box::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 1px;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: -0.4375rem;
+  background: var(--flare);
+  clip-path: var(--star);
+  scale: 0;
+  transition: scale 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+input:checked + .mark-box::before {
+  border-color: var(--beam);
+  background: none;
+}
+
+input:checked + .mark-box::after {
+  scale: 1;
+}
+
+.credit-fields {
+  display: grid;
+  gap: 1.375rem;
+  margin-top: 0.875rem;
+}
+
+.form-error {
+  margin: 0;
+  padding: 0.75rem 0.875rem;
+  border-left: 2px solid var(--warn);
+  background: rgb(255 180 162 / 0.09);
+  color: var(--warn);
+  font-size: 0.9375rem;
+}
+
+.submitted h2 {
+  margin: 0 0 0.5em;
+  font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+  font-stretch: 125%;
+  font-weight: 240;
+  letter-spacing: -0.025em;
+}
+
+.submitted p {
+  max-width: 36em;
+  margin: 0 0 2rem;
+  color: var(--dust);
+}
+
+.submitted code {
+  color: var(--ink);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 0.875em;
+}
+
+.submitted:focus {
+  outline: none;
+}
+
+/* Checkboxes, hints and code ---------------------------------------------- */
+
+/* A checkbox inside a field isn't the field's label, so it isn't set like one. */
+.pad-check,
+.field > .pad-check {
+  font-size: 0.9375rem;
+  font-stretch: normal;
+  font-weight: 400;
+}
+
+.hint code {
+  color: var(--ink);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 0.92em;
+}
+
+/* A request quoted on a page of text (the Trusted sources page). */
+.prose > .request {
+  margin-block: 1.25em;
+}
+
+/* Code to read and copy from, rather than a line to select whole. */
+.pad-source {
+  max-height: 22rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* The star and switches -------------------------------------------------- */
+
+.star {
+  display: inline-block;
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  background: var(--flare);
+  clip-path: var(--star);
+}
+
+.field-label {
+  font-size: 0.9375rem;
+  font-stretch: 106%;
+  font-weight: 540;
+}
+
+.switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+.switch-track {
+  position: relative;
+  width: 3rem;
+  height: 1.5rem;
+  border: 1px solid rgb(238 242 250 / 0.35);
+  border-radius: 0.75rem;
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.switch-track .star {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.25rem;
+  width: 1rem;
+  height: 1rem;
+  background: var(--dust);
+  scale: 0.34;
+  transition:
+    translate 0.32s cubic-bezier(0.2, 0.7, 0.2, 1),
+    scale 0.32s cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 0.2s ease;
+}
+
+.switch:hover .switch-track {
+  border-color: rgb(238 242 250 / 0.6);
+}
+
+.switch input:checked + .switch-track {
+  border-color: var(--flare);
+}
+
+.switch input:checked + .switch-track .star {
+  background: var(--flare);
+  translate: 1.375rem 0;
+  scale: 1.1;
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--beam);
+  outline-offset: 0.1875rem;
+}
+
+.switch-label {
+  font-size: 1.0625rem;
+  font-stretch: 108%;
+  font-weight: 520;
+}
+
+.favorites {
+  position: relative;
+  z-index: 2;
+  padding: clamp(3.5rem, 9vh, 6.5rem) var(--gutter) clamp(4.5rem, 10vh, 7.5rem);
+  background: #000;
+}
+
+/* The edge of the wall is a hairline that flares where it starts, with the
+   star sitting on the flare. */
+.favorites::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: var(--gutter);
+  left: var(--gutter);
+  height: 1px;
+  background: linear-gradient(90deg, var(--flare), rgb(169 200 255 / 0.6) 7%, var(--line) 34%, var(--line));
+}
+
+.favorites::after {
+  content: '';
+  position: absolute;
+  top: -0.625rem;
+  left: calc(var(--gutter) - 0.625rem);
+  width: 1.3125rem;
+  height: 1.3125rem;
+  background: var(--flare);
+  clip-path: var(--star);
+}
+
+.favorites-head {
+  display: grid;
+  gap: 0.875rem;
+  justify-items: start;
+  max-width: 44rem;
+  margin-bottom: clamp(2.25rem, 6vh, 4rem);
+}
+
+.favorites-head h2 {
+  margin: 0;
+  font-size: clamp(2rem, 1.2rem + 3vw, 3.75rem);
+  font-stretch: 125%;
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+/* With the standings below, the pitch still gets the whole first screen. */
+.has-wall .home {
+  align-content: end;
+  min-height: calc(100vh - 7.25rem);
+  min-height: calc(100svh - 7.25rem);
+}
+
+.has-wall .site-foot {
+  background: #000;
+}
+
+/* A model's page ------------------------------------------------------------ */
+
+.crumbs {
+  margin-bottom: 1.1rem;
+  color: var(--dust);
+  font-size: 0.875rem;
+}
+
+.crumbs a,
+.rivals a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(169 200 255 / 0.45);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28em;
+  transition: text-decoration-color 0.2s ease;
+}
+
+:is(.crumbs, .rivals) a:hover {
+  text-decoration-color: var(--beam);
+}
+
+/* The page is a grid item: without this a wide table would widen the page. */
+.model {
+  min-width: 0;
+}
+
+.model h1 {
+  overflow-wrap: anywhere;
+}
+
+/* Label on the left, figure on the right, one hairline per fact. */
+.model-facts {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
+  max-width: 40rem;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.model-facts > div {
+  display: contents;
+}
+
+.model-facts :is(dt, dd) {
+  margin: 0;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.model-facts dt {
+  padding-right: 1.5rem;
+  color: var(--dust);
+  font-size: 0.875rem;
+  font-weight: 480;
+  line-height: 1.9;
+}
+
+.model-facts dd {
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.model h2 {
+  margin: 2.6em 0 0.6em;
+  font-size: 1.5rem;
+  font-stretch: 118%;
+  font-weight: 440;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+}
+
+.model-note {
+  max-width: 44em;
+  margin: 0 0 1.5rem;
+  color: var(--dust);
+  font-size: 0.9375rem;
+  text-wrap: pretty;
+}
+
+/* On a narrow screen the table scrolls sideways in here, and the page doesn't. */
+.rivals-scroll {
+  max-width: 80rem;
+  overflow-x: auto;
+}
+
+.rivals {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rivals :is(th, td) {
+  padding: 0.875rem 1.5rem 0.875rem 0;
+  font-weight: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.rivals :is(th, td):not(:first-child) {
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.rivals :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.rivals thead th {
+  padding-block: 0 0.625rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--dust);
+  font-size: 0.875rem;
+  font-weight: 480;
+}
+
+.rivals tbody tr {
+  border-bottom: 1px solid var(--line);
+}
+
+.rivals tbody th {
+  font-stretch: 112%;
+  font-weight: 540;
+}
+
+.model-actions {
+  margin-top: 3rem;
+}
+
+@media (max-width: 520px) {
+  .rivals :is(th, td) {
+    padding: 0.75rem 1rem 0.75rem 0;
+    font-size: 0.9375rem;
+  }
+}
+
+/* Method ------------------------------------------------------------------ */
+
+.prose > * {
+  max-width: 40rem;
+}
+
+.prose h1 {
+  max-width: 12em;
+}
+
+.prose h2 {
+  margin: 2.6em 0 0.6em;
+  font-size: 1.5rem;
+  font-stretch: 118%;
+  font-weight: 440;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+}
+
+.prose p:not(.page-lede) {
+  margin: 0 0 1em;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.quiet-button kbd {
+  margin-left: 0.5em;
+}
+
+/* Skip link, footer, no-JS note -------------------------------------------- */
+
+.skip {
+  position: absolute;
+  top: 0.625rem;
+  left: var(--gutter);
+  z-index: 10;
+  padding: 0.625rem 1rem;
+  border-radius: 0.1875rem;
+  background: var(--ink);
+  color: #000;
+  font-size: 0.9375rem;
+  font-weight: 560;
+  text-decoration: none;
+  translate: 0 -300%;
+}
+
+.skip:focus {
+  translate: 0 0;
+}
+
+.site-foot {
+  position: relative;
+  z-index: 2;
+  padding: 1.25rem var(--gutter) 1.625rem;
+}
+
+.app .site-foot {
+  border-top: 1px solid var(--line);
+}
+
+.site-foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.875rem;
+}
+
+.site-foot a {
+  padding: 0.375rem 0;
+  color: var(--dust);
+  font-size: 0.875rem;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.site-foot a:has(.x-logo) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.site-foot a:is(:hover, [aria-current='page']) {
+  color: var(--ink);
+}
+
+.noscript {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  padding: 0 var(--gutter) 1.5rem;
+  color: var(--warn);
+}
+
+/* Home -------------------------------------------------------------------- */
+
+/* The pitch sits bottom-left as on the holding page; the doors run along the
+   bottom edge, under the sweep of the beams. */
+.home {
+  position: relative;
+  z-index: 2;
+  align-self: end;
+  display: grid;
+  gap: clamp(1.75rem, 5vh, 3.25rem);
+  padding-bottom: clamp(0.5rem, 2vh, 1.5rem);
+}
+
+.home .message {
+  padding-block: 2rem 0;
+}
+
+.home .message h1 {
+  font-size: clamp(2.75rem, 1.1rem + 5.6vw, 6.25rem);
+}
+
+.home .lede {
+  margin-bottom: 1.9rem;
+}
+
+.page-home.has-sky::before {
+  background:
+    linear-gradient(to top, rgb(0 0 0 / 0.86) 0%, rgb(0 0 0 / 0.5) 24%, transparent 46%),
+    radial-gradient(130% 85% at 0% 100%, rgb(0 0 0 / 0.82) 0%, rgb(0 0 0 / 0.45) 40%, transparent 68%);
+}
+
+@media (max-width: 767px) {
+  .page-home.has-sky::before {
+    background:
+      linear-gradient(to bottom, rgb(0 0 0 / 0.62) 0%, rgb(0 0 0 / 0.3) 5.5rem, transparent 10rem),
+      linear-gradient(to top, rgb(0 0 0 / 0.86) 0%, rgb(0 0 0 / 0.5) 24%, transparent 46%),
+      radial-gradient(130% 85% at 0% 100%, rgb(0 0 0 / 0.82) 0%, rgb(0 0 0 / 0.45) 40%, transparent 68%);
+  }
+}
+
+.doors {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.875rem;
+  padding: 0 var(--gutter);
+}
+
+.door {
+  display: grid;
+  align-content: start;
+  gap: 0.375rem;
+  min-height: 6.75rem;
+  padding: 1.125rem 1.25rem 1.25rem;
+  border: 1px solid rgb(238 242 250 / 0.3);
+  border-radius: 0.1875rem;
+  background: rgb(0 0 0 / 0.5);
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.door:hover {
+  border-color: var(--beam);
+  background: rgb(18 26 46 / 0.72);
+}
+
+.door:active {
+  translate: 0 1px;
+}
+
+.door-name {
+  font-size: clamp(1.1875rem, 1rem + 0.7vw, 1.5rem);
+  font-stretch: 118%;
+  font-weight: 460;
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+}
+
+.door-what {
+  color: var(--dust);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 980px) {
+  .doors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .door {
+    min-height: 6rem;
+  }
+
+  /* An odd door out takes the whole row. */
+  .door:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 520px) {
+  .doors {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.625rem;
+  }
+
+  .door {
+    min-height: 4.75rem;
+    padding: 0.875rem 1rem 1rem;
+  }
+}
+
+/* FAQ --------------------------------------------------------------------- */
+
+.answers {
+  max-width: 70rem;
+  margin: 0;
+}
+
+/* Question on the left, answer on the right: you scan down the left edge. */
+.answer {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 0.625rem clamp(1.5rem, 5vw, 5rem);
+  padding: 1.625rem 0 1.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.answer dt {
+  font-size: 1.25rem;
+  font-stretch: 114%;
+  font-weight: 470;
+  line-height: 1.3;
+  letter-spacing: -0.008em;
+  text-wrap: balance;
+}
+
+.answer dd {
+  max-width: 38em;
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+@media (max-width: 760px) {
+  .answer {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.375rem 0 1.5rem;
+  }
+}
+
+/* Trusted sources ----------------------------------------------------------- */
+
+.prose code {
+  padding: 0.08em 0.38em;
+  border-radius: 0.1875rem;
+  background: var(--wash);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 0.86em;
+}
+
+.prose .tally {
+  margin-top: -1.25rem;
+}
+
+.prose ul {
+  margin: 0 0 1em;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.references {
+  padding-left: 1.1em;
+}
+
+.references li {
+  margin-bottom: 0.6em;
+  padding-left: 0.2em;
+}
+
+.references li::marker {
+  color: var(--dust);
+}
+
+.contributors {
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.contributors li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.contributor-count {
+  color: var(--dust);
+  font-size: 0.9375rem;
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.request {
+  margin: 0;
+  padding: 0.75rem 0.875rem;
+  border-left: 2px solid var(--beam);
+  background: var(--wash);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* X post card ------------------------------------------------------------- */
+
+.identity-post {
+  margin-top: 0.75rem;
+}
+
+.xpost {
+  max-width: 34rem;
+  padding: 0.8125rem 1rem 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: 0.1875rem;
+  background: rgb(0 0 0 / 0.4);
+}
+
+.xpost-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 0.5625rem;
+  font-size: 0.9375rem;
+}
+
+.xpost-mark {
+  flex: none;
+  align-self: center;
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: var(--ink);
+}
+
+.xpost-author {
+  color: var(--ink);
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.xpost-author span {
+  margin-left: 0.45em;
+  color: var(--dust);
+  font-weight: 400;
+}
+
+.xpost-date {
+  margin-left: auto;
+  color: var(--dust);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+:is(.xpost-author, .xpost-date):hover {
+  text-decoration: underline;
+  text-decoration-color: rgb(169 200 255 / 0.6);
+  text-underline-offset: 0.24em;
+}
+
+.xpost-text {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.xpost-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0.375rem;
+  margin-left: -0.625rem;
+}
+
+.xpost-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  min-height: 2.5rem;
+  padding: 0 0.625rem;
+  border-radius: 0.1875rem;
+  color: var(--dust);
+  font-size: 0.875rem;
+  text-decoration: none;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.xpost-action svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.xpost-action:hover {
+  background: var(--wash);
+  color: var(--flare);
+}
+
+/* Preview page ------------------------------------------------------------ */
+
+.preview-banner {
+  width: fit-content;
+  margin: 0 0 1.125rem;
+  padding: 0.4375rem 0.75rem;
+  border-left: 2px solid var(--beam);
+  background: var(--wash);
+  font-size: 0.875rem;
+}
+
+.preview .plate-view {
+  cursor: default;
+}
+
+/* The page is longer than a screen, so the plates needn't fit one. */
+.preview {
+  --plate: max(16.25rem, min(calc((100vw - 2 * var(--gutter) - var(--gap)) / 2), 30rem));
+}
+
+.try-post {
+  display: grid;
+  gap: 1rem;
+  max-width: 62rem;
+  margin-top: 3.5rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.try-post h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-stretch: 118%;
+  font-weight: 440;
+  letter-spacing: -0.012em;
+}
+
+.try-post .hint {
+  max-width: 44rem;
+}
+
+.try-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.5rem;
+}
+
+.try-post .cta {
+  justify-self: start;
+}
+
+@media (max-width: 760px) {
+  .preview {
+    --plate: 100%;
+  }
+
+  .try-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A drawing from an X post shows the post: then each side gets the full
+     width for it. Otherwise the names stay side by side. */
+  .arena[data-state='revealed'] .bench:has(.identity-post:not([hidden])) {
+    grid-template-areas:
+      'left right'
+      'foot-left foot-left'
+      'foot-right foot-right'
+      'ballot ballot';
+  }
+}
+
+.xpost-checked {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4375rem;
+  margin: 2px 0 0.5rem;
+  padding-top: 0.5625rem;
+  border-top: 1px solid var(--line);
+  color: var(--dust);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.xpost-checked svg {
+  flex: none;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  margin-top: 1px;
+  fill: none;
+  stroke: var(--beam);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The closed leaderboard: how far the votes have to go, and the way to add one. */
+.board-lock {
+  display: grid;
+  justify-items: start;
+  gap: 0.875rem;
+  max-width: 35rem;
+  padding: 1.75rem 0;
+}
+
+.lock-title {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+  color: var(--ink);
+}
+
+.lock-meter {
+  position: relative;
+  width: 100%;
+  height: 0.375rem;
+  border-radius: 0.1875rem;
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+
+.lock-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  min-width: 0.375rem;
+  border-radius: 0.1875rem;
+  background: var(--beam);
+  transition: width 600ms ease-out;
+}
+
+.lock-count {
+  margin: 0;
+  color: var(--dust);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lock-fill {
+    transition: none;
+  }
+}
+
+/* Signing in and applying ---------------------------------------------------
+   The parts a sign-in and an application are made of: the sign-in panel, who
+   is signed in, a short form and the decision. The partners page uses them. */
+
+.apply-signin {
+  display: grid;
+  gap: 1.75rem;
+}
+
+.apply-signin p:not(.hint) {
+  margin: 0;
+  color: var(--dust);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.apply-signin .home-link {
+  font-size: inherit;
+  white-space: nowrap;
+}
+
+.page-lede .home-link {
+  font-size: inherit;
+}
+
+.apply-who {
+  margin: 0 0 2.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--dust);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.apply-form {
+  display: grid;
+  gap: 1.875rem;
+}
+
+.apply-form[hidden],
+.apply-signin[hidden] {
+  display: none;
+}
+
+.apply-status p:not(.hint, .form-error) {
+  margin-bottom: 1.75rem;
+  line-height: 1.6;
+  /* It names the applicant's email address, which can be longer than a phone is wide. */
+  overflow-wrap: anywhere;
+}
+
+.apply-status .form-error {
+  margin-bottom: 1.5rem;
+}
+
+/* The code is shown once, so it is large and easy to select whole. */
+.apply-code {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 2rem;
+  padding: 1.375rem 1.5rem;
+  border-radius: 0.1875rem;
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.apply-code[hidden] {
+  display: none;
+}
+
+.apply-code code {
+  color: var(--flare);
+  font-size: clamp(1.0625rem, 0.9rem + 0.9vw, 1.375rem);
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.apply-code .hint {
+  margin: 0;
+}
+
+/* Answers here are sentences, not code. */
+.apply-form textarea {
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+/* Harness partners (/partners, /partners/submit)
+   ---------------------------------------------------------------------------
+   The partner program's two pages. Everything for them is in this section. */
+
+/* The pages ------------------------------------------------------------------ */
+
+.partners {
+  min-width: 0;
+  padding: clamp(0.5rem, 2vh, 1.75rem) var(--gutter) 6rem;
+}
+
+.partners .page-head .page-lede {
+  margin-bottom: 2rem;
+}
+
+.partners .page-head .actions {
+  margin-bottom: 0.5rem;
+}
+
+.partners-part {
+  max-width: 44rem;
+}
+
+.partners-part h2 {
+  margin: 2.6em 0 0.6em;
+  font-size: 1.5rem;
+  font-stretch: 118%;
+  font-weight: 440;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+}
+
+.partners-part > p:not(.hint, .form-error),
+.partners-part > ol,
+.partners-tracks dd {
+  margin: 0 0 1em;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.partners-part > .hint {
+  margin-top: 1rem;
+}
+
+:is(.partners-part > p, .partners-part > ol, .partners-tracks, .partners-table) a:not(.home-link, .cta),
+.partners-part > p code {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: rgb(169 200 255 / 0.45);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28em;
+  transition: text-decoration-color 0.2s ease;
+}
+
+:is(.partners-part > p, .partners-part > ol, .partners-tracks, .partners-table) a:not(.home-link, .cta):hover {
+  text-decoration-color: var(--beam);
+}
+
+.partners-part > p code,
+.partners-part .hint code,
+.upload-list code,
+.upload-unmatched code,
+.setup-prompts code {
+  padding: 0.08em 0.38em;
+  border-radius: 0.1875rem;
+  background: var(--wash);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 0.86em;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* The two rankings, side by side where there's room. */
+.partners-tracks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.5rem clamp(1.5rem, 4vw, 3rem);
+  margin: 0;
+}
+
+.partners-tracks > div {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.partners-tracks dt {
+  margin-bottom: 0.375rem;
+  font-size: 1.25rem;
+  font-stretch: 114%;
+  font-weight: 470;
+  letter-spacing: -0.008em;
+}
+
+.partners-tracks dd {
+  margin: 0;
+  color: var(--dust);
+}
+
+.partners-tracks dd a {
+  white-space: nowrap;
+}
+
+/* Harness, lab, models: a hairline per harness, the models free to wrap. */
+.partners-table-scroll {
+  overflow-x: auto;
+}
+
+.partners-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.partners-table :is(th, td) {
+  padding: 0.875rem 1.5rem 0.875rem 0;
+  font-weight: inherit;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.partners-table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.partners-table thead th {
+  padding-block: 0 0.625rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--dust);
+  font-size: 0.875rem;
+  font-weight: 480;
+}
+
+.partners-table tbody tr {
+  border-bottom: 1px solid var(--line);
+}
+
+.partners-table tbody th {
+  font-stretch: 112%;
+  font-weight: 540;
+  white-space: nowrap;
+}
+
+.partners-table tbody td:nth-child(2) {
+  color: var(--dust);
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .partners-table :is(th, td) {
+    padding: 0.75rem 1rem 0.75rem 0;
+    font-size: 0.9375rem;
+  }
+}
+
+/* How it works: four steps, each led by its number in the big thin face. */
+.partners-steps {
+  display: grid;
+  gap: 1.25rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.partners-steps li {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  counter-increment: step;
+}
+
+.partners-steps li::before {
+  content: counter(step);
+  grid-row: span 2;
+  font-size: 2.125rem;
+  font-stretch: 125%;
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.partners-steps .step-name {
+  margin: 0;
+  font-size: inherit;
+  font-stretch: 112%;
+  font-weight: 540;
+  line-height: 1.6;
+}
+
+.partners-steps p {
+  margin: 0;
+}
+
+.partners-rules {
+  padding-left: 1.4em;
+}
+
+.partners-rules li {
+  margin-bottom: 0.5em;
+  padding-left: 0.3em;
+}
+
+.partners-rules li::marker {
+  color: var(--dust);
+  font-variant-numeric: tabular-nums;
+}
+
+.partners-download {
+  margin-top: 1.25rem;
+}
+
+/* The application: /apply's parts, at /apply's width. */
+.partners-apply > :is(.apply-signin, .apply-who, .apply-form, .apply-status, .form-error) {
+  max-width: 34rem;
+}
+
+.partners-apply > .form-error {
+  margin-bottom: 1.75rem;
+}
+
+.partners-apply .submitted h3 {
+  margin: 0 0 0.5em;
+  font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+  font-stretch: 125%;
+  font-weight: 240;
+  letter-spacing: -0.025em;
+}
+
+/* A harness to tick, with its lab and models under its name. The box sits
+   by the first line, however many the words take. */
+.partner-harnesses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.5rem 1.5rem;
+}
+
+:is(.partner-harnesses, .setup-confirm) .mark {
+  align-items: flex-start;
+}
+
+:is(.partner-harnesses, .setup-confirm) .mark::before {
+  margin-top: 0.3125rem;
+}
+
+:is(.partner-harnesses, .setup-confirm) .mark-box::after {
+  top: 0.8125rem;
+}
+
+.partner-harnesses label {
+  align-items: flex-start;
+  padding-block: 0.375rem;
+}
+
+.harness-choice {
+  display: grid;
+}
+
+.harness-lab {
+  color: var(--dust);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+/* The submit page -------------------------------------------------------------- */
+
+.partner-submit .crumbs a {
+  color: inherit;
+}
+
+.partner-lock {
+  margin-bottom: 1rem;
+}
+
+.partner-desk > .apply-who {
+  max-width: 44rem;
+}
+
+.partner-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+
+.partner-part-head h2 {
+  margin-top: 1.25rem;
+}
+
+.partner-setups {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.partner-setup {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem 0 1.375rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.partner-setup p {
+  margin: 0;
+}
+
+.setup-name {
+  font-size: 1.125rem;
+  font-stretch: 112%;
+  font-weight: 540;
+}
+
+.setup-meta {
+  color: var(--dust);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.setup-counts,
+.setup-missing {
+  font-size: 0.9375rem;
+}
+
+.setup-more {
+  padding-top: 0.75rem;
+}
+
+.setup-prompts {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0.875rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--dust);
+  font-size: 0.9375rem;
+}
+
+/* A setup's details: label over value, since values can be long. */
+.setup-facts {
+  display: grid;
+  gap: 0.875rem;
+  margin: 0.875rem 0 0;
+}
+
+.setup-facts dt {
+  color: var(--dust);
+  font-size: 0.8125rem;
+  font-weight: 480;
+}
+
+.setup-facts dd {
+  margin: 0.125rem 0 0;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.setup-actions {
+  gap: 0.5rem 1.5rem;
+  font-size: 0.9375rem;
+}
+
+.partner-new h2 {
+  margin-bottom: 0.4em;
+}
+
+.partner-new > .hint {
+  max-width: 34rem;
+  margin-bottom: 1.75rem;
+}
+
+.setup-form {
+  max-width: 44rem;
+}
+
+.setup-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1.875rem 1.5rem;
+}
+
+/* What was in effect is often a file or a command: set it as code. */
+.setup-form textarea:not([name='notes']) {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 0.8125rem;
+}
+
+.setup-confirm {
+  gap: 0.25rem;
+}
+
+.upload-body {
+  display: grid;
+  gap: 1.625rem;
+}
+
+.upload-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.875rem;
+  font-size: 0.9375rem;
+}
+
+.upload-pick:has(input:focus-visible) .file-pick:has(+ input:focus-visible) {
+  outline: 2px solid var(--beam);
+  outline-offset: 0.1875rem;
+}
+
+.upload-pick:has(input:disabled) .file-pick {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* One row per prompt: its files and words on the left, how it went on the right. */
+.upload-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.upload-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 1.25rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.upload-row p {
+  margin: 0;
+}
+
+.upload-files {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.upload-prompt {
+  color: var(--dust);
+  font-size: 0.875rem;
+}
+
+.upload-result {
+  color: var(--dust);
+  font-size: 0.875rem;
+  font-stretch: 106%;
+  font-weight: 540;
+  white-space: nowrap;
+}
+
+.upload-message {
+  grid-column: 1 / -1;
+  color: var(--dust);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.upload-row[data-result='sending'] .upload-result {
+  color: var(--beam);
+}
+
+.upload-row[data-result='sent'] .upload-result {
+  color: var(--good);
+}
+
+.upload-row[data-result='refused'] :is(.upload-result, .upload-message) {
+  color: var(--warn);
+}
+
+.upload-unmatched ul {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--dust);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.upload-unmatched .field-label {
+  margin: 0;
+}
+
+/* Submit from a script: commands to read and copy from. */
+.partner-script > .request {
+  margin-block: 1rem 1.25rem;
+}
+
+.partner-script {
+  margin-top: 2rem;
+}
+
+/* /partners: the instructions to copy sit inside step 1, and the zip of
+   drawings is dropped onto a dashed plate that lights up under a drag. */
+.partners-steps li > * {
+  grid-column: 2;
+}
+
+.partners-steps li::before {
+  grid-row: 1 / span 4;
+}
+
+.partners-steps .partner-prompt {
+  margin: 0.875rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.partners-steps .actions {
+  margin-top: 0.875rem;
+}
+
+.partner-drop {
+  display: grid;
+  gap: 0.375rem;
+  justify-items: center;
+  padding: 1.75rem 1.25rem;
+  border: 1px dashed rgb(169 200 255 / 0.45);
+  border-radius: 0.5rem;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.partner-drop:hover,
+.partner-drop[data-over] {
+  border-color: var(--beam);
+  background: var(--wash);
+}
+
+.partner-drop .hint {
+  margin: 0;
+}
+
+.field:has(#send-files:focus-visible) .partner-drop {
+  outline: 2px solid var(--beam);
+  outline-offset: 3px;
+}
+
+@media (max-width: 40rem) {
+  .partners-steps li {
+    grid-template-columns: 2rem minmax(0, 1fr);
+  }
+}
+
+/* Who to credit, on the send form: each choice carries its logo. */
+.partner-credit .mark svg {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.partner-credit input:disabled + .mark,
+.partner-desk input:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* A model's name with a note on it, such as "Pre-release model" (src/tip.js). */
+[data-tip] {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--dust);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28em;
+}
+
+.tip-box {
+  position: absolute;
+  z-index: 50;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--dust) 40%, transparent);
+  border-radius: 6px;
+  background: var(--void);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}

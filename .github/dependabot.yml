@@ -1,0 +1,25 @@
+# Weekly pull requests for out-of-date dependencies. CI (ci.yml) runs the
+# tests and a build on each one; merging does not deploy.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ''
+    groups:
+      # One pull request for everything that isn't a major version.
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ''
