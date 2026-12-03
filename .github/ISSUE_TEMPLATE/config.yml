@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Send drawings as a partner
+    url: https://vectorbench.ai/partners
+    about: Drawings come in through the partnership program, not through issues or pull requests.
+  - name: How the ranking works
+    url: https://vectorbench.ai/method
+    about: The request, the pairing and the rating fit, and what the ratings don't show.

@@ -4,7 +4,8 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    # master here; main in the public copy.
+    branches: [master, main]
   pull_request:
 
 permissions:

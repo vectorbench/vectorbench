@@ -206,7 +206,7 @@ function masthead(page) {
     .map((link) => `<a href="${link.href}"${link.href === page.route ? ' aria-current="page"' : ''}>${escape(link.label)}</a>`)
     .join('');
   const code = site.open?.code
-    ? `\n      <a class="masthead-x" href="${escape(site.open.code)}" aria-label="${escape(site.name)} is open source: the code on GitHub">${GITHUB_LOGO}</a>`
+    ? `\n      <a class="masthead-x masthead-code" href="${escape(site.open.code)}" aria-label="Source: ${escape(site.name)}’s code on GitHub">${GITHUB_LOGO}<span>Source</span></a>`
     : '';
   const x = site.social?.x
     ? `\n      <a class="masthead-x" href="${escape(site.social.x)}" rel="me" aria-label="${escape(site.name)} on X">${X_LOGO}</a>`
@@ -216,7 +216,7 @@ function masthead(page) {
       <a class="wordmark" href="/">${mark}<span>${escape(site.name)}<span class="tld" aria-hidden="true">.ai</span></span>${
         site.stage ? `<span class="stage">${escape(site.stage)}</span>` : ''
       }</a>${
-        showNav ? `\n      <nav class="nav" aria-label="Site">${links}</nav>${code}${x}` : ''
+        showNav ? `\n      <nav class="nav" aria-label="Site">${links}</nav>${code || x ? `\n      <span class="masthead-social">${code}${x}\n      </span>` : ''}` : ''
       }
     </header>`;
 }

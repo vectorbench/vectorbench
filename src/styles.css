@@ -181,19 +181,26 @@ body {
   color: var(--ink);
 }
 
-/* Our X account: the logo alone, after the links. Where the links take a
-   row of their own, it sits at the end of the wordmark's row instead. */
+/* The code on GitHub and our X account, after the links. Where the links
+   take a row of their own, they sit at the end of the wordmark's row instead. */
 .nav {
   margin-left: auto;
+}
+
+.masthead-social {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.125rem;
+  margin-left: calc(clamp(1.25rem, 2.6vw, 2.375rem) - 2rem);
 }
 
 .masthead-x {
   display: inline-flex;
   align-items: center;
-  margin-left: calc(clamp(1.25rem, 2.6vw, 2.375rem) - 2rem);
   padding: 0.5rem 0;
   color: var(--dust);
   font-size: 0.9375rem;
+  text-decoration: none;
   transition: color 0.2s ease;
 }
 
@@ -201,9 +208,12 @@ body {
   color: var(--ink);
 }
 
-/* The code on GitHub and the X account sit side by side. */
-.masthead-x + .masthead-x {
-  margin-left: 1rem;
+/* The code link carries a word beside its icon, set like the nav links. */
+.masthead-code {
+  gap: 0.4em;
+  font-stretch: 112%;
+  font-weight: 480;
+  white-space: nowrap;
 }
 
 @media (max-width: 767px) {
@@ -212,7 +222,7 @@ body {
     flex-basis: 100%;
   }
 
-  .masthead-x {
+  .masthead-social {
     margin-left: auto;
   }
 }
@@ -234,6 +244,19 @@ body {
 @media (max-width: 399px) {
   .nav {
     column-gap: 0.875rem;
+  }
+
+  /* The wordmark, "Source" and the X logo still share one row. */
+  .masthead {
+    column-gap: 1rem;
+  }
+
+  .masthead-social {
+    gap: 0.875rem;
+  }
+
+  .masthead-code {
+    font-stretch: 92%;
   }
 
   .nav a {
