@@ -38,7 +38,9 @@ export const SIGNER = /^https:\/\/github\.com\/vectorbench\/vectorbench\/\.githu
  * github.com/vectorbench/vectorbench. Add a release here when it is tagged
  * (RUNBOOK.md); take one out to stop accepting its runs.
  */
-export const RELEASES = {};
+export const RELEASES = {
+  '3.1.0': 'd392b4414b591186b95f95f556024e1200d70fab',
+};
 
 // The certificate's fields (https://github.com/sigstore/fulcio/blob/main/docs/oid-info.md).
 const OID = {
