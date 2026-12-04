@@ -49,6 +49,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { maxOutputTokens, models as lineup, prompts, upcomingModels } from '../bench.config.mjs';
 
 // The lineup and the models being drawn before they join it, and any a
@@ -64,8 +65,9 @@ import { HARNESS, firstLimits, firstRequest, limits, request, tool } from '../ha
 import { IMAGE, imageId as sandboxImageId, openSandbox } from '../harness/sandbox.mjs';
 import { ProviderError } from '../src/model-apis.js';
 import { cleanSvg } from '../worker/svg.js';
+import { findChrome } from './doctor.mjs';
 
-const ROOT = new URL('../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CONCURRENCY = Number(process.argv.includes('--concurrency') ? process.argv[process.argv.indexOf('--concurrency') + 1] : 3); // per provider
 
 try {
@@ -196,7 +198,7 @@ function run(command, commandArgs, { log } = {}) {
 /** Chromium on this machine: the last word on whether the file draws. */
 async function openRenderer() {
   const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome' });
+  const browser = await chromium.launch({ executablePath: findChrome() ?? '/usr/bin/google-chrome' });
   const page = await browser.newPage();
   return {
     draws: (svg) =>
@@ -472,7 +474,7 @@ const wanted = [];
 for (const model of models.filter((m) => !onlyModels || onlyModels.includes(m.id)).map(routed)) {
   // Owner's rule, 19 Nov 2026: drawings are made on the Claude and ChatGPT plans only.
   if (!viaSubscription(model) && !viaCodex(model) && !flag('paid')) {
-    console.log(`Skipping ${model.name}: it would run on paid API credits${model.via === 'openai' ? ' (--codex puts it on the ChatGPT plan)' : ''}. --paid allows that, only with the owner's say-so.`);
+    console.log(`Skipping ${model.name}: it would run on paid API credits${model.via === 'openai' ? ' (--codex puts it on the ChatGPT plan)' : ''}. --paid allows that, billed to your own key.`);
     continue;
   }
   if (!viaSubscription(model) && !viaCodex(model) && !process.env[keyOf(model)]) {
@@ -494,7 +496,7 @@ for (const { prompt, model } of wanted) console.log(`  ${model.name.padEnd(22)} 
 if (flag('dry-run')) process.exit(0);
 
 const imageId = await sandboxImageId(version.image);
-if (!imageId) fail(`The sandbox image ${version.image} is missing; the build command is in harness/Dockerfile.`);
+if (!imageId) fail(`The sandbox image ${version.image} is missing. \`npm run partner\` (or \`vectorbench draw\`) builds it; the build command itself is in harness/Dockerfile.`);
 
 const renderer = await openRenderer();
 const queues = new Map();

@@ -41,18 +41,19 @@ prompts we keep back for later.
 
 ## Run the site locally
 
-You need Node.js 22 or later and Git.
+You need Node.js 22.13 or later and Git.
 
     git clone https://github.com/vectorbench/vectorbench.git
     cd vectorbench
     npm install
     npm run dev
 
-`npm run dev` builds the site into `dist/`, sets up a local database and
-serves it at http://localhost:8788. To fill the local arena with made-up
-models, drawings and votes, run this in a second terminal:
+`npm run dev` builds the site into `dist/`, sets up a local database, fills
+an empty arena with made-up models, drawings and votes, and serves it at
+http://localhost:8788. `npm run dev -- --no-seed` leaves the arena empty.
 
-    npm run arena -- seed
+Signing in on /partners needs OAuth keys of your own: `.dev.vars.example`
+says which. Everything else works without them.
 
 Run the tests with:
 
@@ -64,13 +65,19 @@ A few tests drive a real browser. They look for Chrome or Chromium in
 ## Draw every prompt with your model
 
 If you can run a model and want its drawings in the arena, one line does
-it, on your own API key or plan:
+it, on your own API key or plan, with nothing to clone:
 
-    git clone https://github.com/vectorbench/vectorbench.git && cd vectorbench && npm ci && npm run partner -- --model gpt-6.2-astra
+    npx github:vectorbench/vectorbench draw --model gpt-6.2-astra
 
 It draws every prompt through the harness below and leaves a zip to send at
-https://vectorbench.ai/partners. `CONTRIBUTING.md` has the details: keys,
-cost, and models we don't list.
+https://vectorbench.ai/partners. It needs Node.js 22.13 or later, Docker
+(running) and Chrome or Chromium; this checks them, and says what to do
+about anything missing:
+
+    npx github:vectorbench/vectorbench doctor
+
+In a clone, `npm run partner -- --model gpt-6.2-astra` is the same command.
+`CONTRIBUTING.md` has the details: keys, cost, and models we don't list.
 
 ## Draw one prompt with one model
 
@@ -78,8 +85,9 @@ This is how anyone can reproduce one of our drawings. Models do not give
 the same answer twice, so you get a new drawing made the same way, not a
 copy of ours.
 
-The harness runs each drawing in a Docker container. Build the sandbox
-image once:
+This part works in a clone of the repository. The harness runs each
+drawing in a Docker container. Build the sandbox image once (the command
+above does this for you the first time):
 
     docker build --network host --build-context site=worker -t vectorbench-sandbox:7 harness/
 

@@ -10,13 +10,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { instruction, prompts, retiredModels, retiredPrompts } from '../bench.config.mjs';
 import { partnerPrompt, partnerRules } from '../scripts/content.mjs';
 import { bodies } from '../scripts/pages.mjs';
 import site from '../site.config.mjs';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = '.cache/partners-pages-test';
 const read = (file) => readFileSync(`${ROOT}${OUT}/${file}`, 'utf8');
 const page = (id) => site.pages.find((p) => p.id === id);

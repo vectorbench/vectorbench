@@ -75,6 +75,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { cleanSvg } from '../worker/svg.js';
 import { PostError, fetchPost } from '../worker/xpost.js';
 import { COLUMNS, RECOUNT, findings, unvoidStatements, voidStatements } from './audit.mjs';
@@ -82,7 +83,7 @@ import { PROGRESS, ROUND_VOTES, ROUND_VOTES_PER_MODEL } from '../worker/round.js
 import { PASS, download, openMatcher, postPictures } from './match.mjs';
 import { clean, line } from './terminal.mjs';
 
-const ROOT = new URL('../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CACHE = join(ROOT, '.cache/arena');
 
 const args = process.argv.slice(2);

@@ -21,9 +21,9 @@
 // It reads and writes the live database; --local uses Wrangler's local one.
 
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const ROOT = new URL('../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 export const STATUSES = ['todo', 'sent', 'replied', 'granted', 'declined', 'parked'];
 export const AGENT = { working: 'In progress', approval: 'Awaiting approval', question: 'Claude asks' };
 const FOLLOW_UP_DAYS = 7;

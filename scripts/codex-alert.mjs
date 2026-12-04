@@ -14,10 +14,11 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, readLimits } from '../harness/codex-account.mjs';
 import { prompts } from '../bench.config.mjs';
 
-const ROOT = new URL('../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const OUT = join(ROOT, 'harness/trial-redraw-v3');
 const MODELS = ['gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6.2-astra', 'gpt-6-astra'];
 const LIMIT = { short: 80, week: 95 };

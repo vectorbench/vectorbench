@@ -17,11 +17,12 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Resvg, initWasm } from '@resvg/resvg-wasm';
 import { chromium } from 'playwright-core';
 import { cardLayout, frameSvg, pictureLayout, sizedSvg } from '../worker/share.js';
 
-const ROOT = new URL('../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const BUCKET = 'vectorbench-x-media';
 const OUT = join(ROOT, '.cache/share-pictures');
 const args = process.argv.slice(2);

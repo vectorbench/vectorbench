@@ -8,8 +8,9 @@ import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-const ARENA = new URL('../scripts/arena.mjs', import.meta.url).pathname;
+const ARENA = fileURLToPath(new URL('../scripts/arena.mjs', import.meta.url));
 
 const bin = mkdtempSync(join(tmpdir(), 'vb-arena-'));
 writeFileSync(join(bin, 'wrangler'), `#!/bin/sh\nprintf '[{"results":%s}]' "\${FAKE_ROWS:-[]}"\n`);

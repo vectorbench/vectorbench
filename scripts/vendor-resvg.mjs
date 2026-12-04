@@ -5,8 +5,9 @@
 //   node scripts/vendor-resvg.mjs
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = new URL('../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const pkg = JSON.parse(readFileSync(`${ROOT}node_modules/@resvg/resvg-wasm/package.json`, 'utf8'));
 const source = readFileSync(`${ROOT}node_modules/@resvg/resvg-wasm/index.mjs`, 'utf8');
 const at = source.lastIndexOf('export {');

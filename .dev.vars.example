@@ -1,0 +1,12 @@
+# Local secrets for `npm run dev`. Copy to .dev.vars (which git ignores).
+# All of it is optional: without it the site runs, and signing in on
+# /partners says it isn't available.
+#
+# To sign in locally, make an OAuth app at Google and/or Discord with the
+# redirect address http://localhost:8788/api/auth/<google|discord>/callback
+# and put its two values here. A provider without both isn't offered.
+AUTH_ORIGIN=http://localhost:8788
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=

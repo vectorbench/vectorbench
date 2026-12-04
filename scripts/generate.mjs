@@ -13,8 +13,8 @@
 //   npm run generate -- --api                ask Anthropic models on paid API credits; by default
 //                                            they go through Claude Code on the Claude subscription
 //   npm run generate -- --paid               also ask models on paid API credits; without it only
-//                                            the Claude plan route runs (owner's rule, 19 Nov 2026:
-//                                            draw on the plans only; pass it only on the owner's say-so)
+//                                            the Claude plan route runs (our own rule since 19 Nov 2026:
+//                                            we draw on the plans only; --paid bills your own key)
 //
 // Keys come from the environment or a .env file (see .env.example). Models
 // whose key is missing are skipped.
@@ -34,11 +34,12 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { instruction, maxOutputTokens, models, prompts } from '../bench.config.mjs';
 import { cleanSvg } from '../worker/svg.js';
 import { ProviderError, providers, routeFor, timing } from './providers.mjs';
 
-const ROOT = new URL('../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CONCURRENCY = 3; // per provider
 // A plain (not streamed, not background) request may take this long. Our
 // runs can wait: Grok at xhigh on the fuller request has needed longer than
@@ -250,7 +251,7 @@ for (const model of models) {
   if (onlyModel && model.id !== onlyModel) continue;
   // Owner's rule, 19 Nov 2026: drawings are made on the plans only.
   if (adapterOf(model) !== 'claude-code' && !flag('paid')) {
-    skippedForKey.add(`Skipping ${model.name}: it would run on paid API credits. --paid allows that, only with the owner's say-so.`);
+    skippedForKey.add(`Skipping ${model.name}: it would run on paid API credits. --paid allows that, billed to your own key.`);
     continue;
   }
   for (const prompt of prompts) {

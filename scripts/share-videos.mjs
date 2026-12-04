@@ -22,10 +22,11 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { VIDEO, shareVideoKey, sizedSvg, videoSize } from '../worker/share.js';
 
-const ROOT = new URL('../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const BUCKET = 'vectorbench-x-media';
 const OUT = join(ROOT, '.cache/share-videos');
 const MAX_BYTES = 3 * 1024 * 1024; // well inside what Discord will embed

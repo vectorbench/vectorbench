@@ -13,8 +13,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const STATE = process.env.SUBMISSION_WATCH_FILE || join(homedir(), '.cache', 'vectorbench', 'submission-watch.json');
 const peek = process.argv.includes('--peek');
 

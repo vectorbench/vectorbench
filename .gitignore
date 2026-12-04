@@ -7,6 +7,7 @@ dist/
 
 # Wrangler keeps local secrets here.
 .dev.vars*
+!.dev.vars.example
 
 # Trial runs with tools (scripts/harness.mjs): every image a model looked at
 # and logs that run to megabytes. Kept on the machine that ran them.

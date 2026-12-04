@@ -4,9 +4,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { prompts } from '../bench.config.mjs';
 
-const PARTNER = new URL('../scripts/partner.mjs', import.meta.url).pathname;
+const PARTNER = fileURLToPath(new URL('../scripts/partner.mjs', import.meta.url));
 const partner = (args, env = {}) => spawnSync(process.execPath, [PARTNER, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
 
 test('a listed model is asked every prompt, on the key of its own API', () => {

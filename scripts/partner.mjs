@@ -2,7 +2,8 @@
 // through the same harness, sandbox and budget as our own drawings, and
 // leaves a zip to send at https://vectorbench.ai/partners.
 //
-//   npm run partner -- --model gpt-6.2-astra                 a model in bench.config.mjs
+//   npx vectorbench@latest draw --model gpt-6.2-astra        no clone needed
+//   npm run partner -- --model gpt-6.2-astra                 the same, in a clone; a model in bench.config.mjs
 //   npm run partner -- --model gpt-6.2-astra --prompt chessboard    one prompt first, to see the cost
 //   npm run partner -- --model grok-5 --via xai --api-model grok-5 --effort high --name "Grok 5"
 //                                                            a model we don't list yet
@@ -12,37 +13,31 @@
 //   --codex            an OpenAI model through the Codex CLI on your ChatGPT plan
 //   --api              a Claude model on API credits; without it, through Claude Code on your Claude plan
 //   --dry-run          show what would be asked and what is missing, and ask nothing
-//   --out <dir>        where to write (default harness/trial-partner/<model>)
+//   --out <dir>        where to write (default harness/trial-partner/<model> in a clone,
+//                      ./vectorbench-drawings/<model> when run with npx)
 //   --concurrency <n>  drawings at once (default 3)
 //
 // It checks Node, Docker and Chrome, builds the sandbox image the first time
 // (a few minutes), then runs scripts/harness.mjs. The API key comes from the
-// environment or .env (.env.example has the names), and the run is billed to
-// it. A drawing that has an answer is not asked again, so the same command
+// environment or a .env file where the command is typed (.env.example has the
+// names), and the run is billed to it. A drawing that has an answer is not asked again, so the same command
 // picks up where a stopped run left off: the first answer stands.
 
-import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { models as lineup, prompts, upcomingModels } from '../bench.config.mjs';
 import { KEYS } from '../harness/adapters/index.mjs';
 import { HARNESS } from '../harness/request.mjs';
 import { IMAGE } from '../harness/sandbox.mjs';
+import { INSTALLED, PROVIDERS, ROOT, check, findChrome, loadEnv, works } from './doctor.mjs';
+import { zipFolder } from './zip.mjs';
 
-const ROOT = new URL('../', import.meta.url).pathname;
 const SITE = 'https://vectorbench.ai';
-const PROVIDERS = ['anthropic', 'openai', 'gemini', 'xai', 'openrouter'];
-const CHROMES = [
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium',
-];
+// How this was called, for the examples it prints: bin/vectorbench.mjs says `vectorbench draw`.
+const COMMAND = process.env.VB_COMMAND || 'npm run partner --';
 
-try {
-  process.loadEnvFile(join(ROOT, '.env'));
-} catch {}
+loadEnv();
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -52,12 +47,11 @@ const stop = (message) => {
   console.error(message);
   process.exit(1);
 };
-const works = (command, commandArgs) => spawnSync(command, commandArgs, { stdio: 'ignore' }).status === 0;
 
 /* The model ---------------------------------------------------------------- */
 
 const id = option('model');
-if (!id || id.startsWith('--') || id.includes(',')) stop(`Name one model: npm run partner -- --model <id>\nThe ones we list: ${[...lineup, ...upcomingModels].map((m) => m.id).join(', ')}.\nAny other: add --via <${PROVIDERS.join('|')}> --effort <its highest reasoning setting>.`);
+if (!id || id.startsWith('--') || id.includes(',')) stop(`Name one model: ${COMMAND} --model <id>\nThe ones we list: ${[...lineup, ...upcomingModels].map((m) => m.id).join(', ')}.\nAny other: add --via <${PROVIDERS.join('|')}> --effort <its highest reasoning setting>.`);
 
 let model = [...lineup, ...upcomingModels].find((m) => m.id === id);
 let extra = null;
@@ -77,30 +71,24 @@ for (const p of wantedPrompts) if (!prompts.some((x) => x.id === p)) stop(`There
 
 /* What it runs on ---------------------------------------------------------- */
 
-const missing = [];
 const route = model.via === 'anthropic' && !flag('api') ? 'Claude Code' : model.via === 'openai' && flag('codex') ? 'Codex' : 'API';
-if (Number(process.versions.node.split('.')[0]) < 22) missing.push(`Node.js 22 or later (this is ${process.versions.node}).`);
-if (route === 'Claude Code' && !works('claude', ['--version'])) missing.push('Claude Code, installed and signed in (or pass --api to use ANTHROPIC_API_KEY).');
-if (route === 'Codex' && !works(process.env.CODEX_BIN || 'codex', ['--version'])) missing.push('The Codex CLI, installed and signed in.');
 const keyName = KEYS[model.via];
-if (route === 'API' && !process.env[keyName]) missing.push(`${keyName}, in the environment or in .env.`);
-if (!works('docker', ['info'])) missing.push('Docker, installed and running: each drawing is made in a container with no network.');
-const chrome = process.env.CHROME_PATH || CHROMES.find((path) => existsSync(path));
-if (!chrome || !existsSync(chrome)) missing.push('Chrome or Chromium, to check each drawing renders. Set CHROME_PATH if it is installed somewhere unusual.');
-if (!existsSync(join(ROOT, 'node_modules', 'playwright-core'))) missing.push('The dependencies: run `npm ci` first.');
+const chrome = findChrome();
+const missing = check({ model, route });
 
 if (missing.length) {
   console.error(`Missing:\n${missing.map((line) => `  - ${line}`).join('\n')}`);
   if (!dryRun) process.exit(1);
 }
 
-const OUT = resolve(option('out') ?? join(ROOT, 'harness', 'trial-partner', model.id));
+// From a clone the drawings stay in it; run with npx, they land where the command was typed.
+const OUT = resolve(option('out') ?? (INSTALLED ? join('vectorbench-drawings', model.id) : join(ROOT, 'harness', 'trial-partner', model.id)));
 const shown = (path) => relative(process.cwd(), path) || '.';
 console.log(`${model.name} (${model.model}, effort ${model.effort}) on ${route === 'API' ? `${model.via}'s API, billed to your ${keyName}` : `${route}, on your plan`}: ${wantedPrompts.length} prompt${wantedPrompts.length === 1 ? '' : 's'}, into ${shown(OUT)}/.`);
 
 if (!dryRun && !works('docker', ['image', 'inspect', IMAGE])) {
   console.log(`\nBuilding the sandbox image ${IMAGE}. This happens once and takes a few minutes.`);
-  const built = spawnSync('docker', ['build', '--network', 'host', '--build-context', 'site=worker', '-t', IMAGE, 'harness/'], { cwd: ROOT, stdio: 'inherit' });
+  const built = spawnSync('docker', ['build', '--network', 'host', '--build-context', 'site=worker', '-t', IMAGE, 'harness/'], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, DOCKER_BUILDKIT: '1' } });
   if (built.status !== 0) stop('The sandbox image did not build; the lines above say why.');
 }
 
@@ -133,13 +121,9 @@ if (!drawn.length) process.exit(1);
 
 const ZIP = join(OUT, 'vectorbench-drawings.zip');
 rmSync(ZIP, { force: true });
-let send = `the SVG files in ${shown(DRAWINGS)}/`;
-try {
-  execFileSync('zip', ['-qrX', ZIP, 'drawings'], { cwd: OUT, stdio: 'ignore' });
-  send = shown(ZIP);
-} catch {}
+writeFileSync(ZIP, zipFolder(OUT, 'drawings'));
 
 console.log(`
 Look them over: ${shown(join(OUT, 'index.html'))}
-Send them:      ${SITE}/partners, sign in, choose the model, and drop in ${send}
+Send them:      ${SITE}/partners, sign in, choose the model, and drop in ${shown(ZIP)}
 Made with:      VectorBench harness ${HARNESS.version} (sandbox ${IMAGE}), ${route === 'API' ? `${model.via} API` : route}, effort ${model.effort}`);

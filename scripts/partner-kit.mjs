@@ -10,13 +10,14 @@
 // Writes <out>/vectorbench-partner-kit/ and <out>/vectorbench-partner-kit.zip.
 // The site build (scripts/build.mjs) serves the zip at /partners/kit.zip.
 
-import { execFileSync } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { instruction, prompts } from "../bench.config.mjs";
 import { partnerRules } from "./content.mjs";
+import { zipFolder } from "./zip.mjs";
 
-const ROOT = new URL("../", import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const NAME = "vectorbench-partner-kit";
 const SITE = "https://vectorbench.ai";
 
@@ -44,11 +45,11 @@ export async function buildKit(out, { skip = [] } = {}) {
   // Each request is named after its prompt, and so is the drawing that answers it.
   for (const { id, text } of prompts.filter((p) => !skip.includes(p.id))) await write(join("requests", `${id}.txt`), instruction(text));
 
-  execFileSync("zip", ["-qrX", `${NAME}.zip`, NAME], { cwd: OUT });
+  await writeFile(join(OUT, `${NAME}.zip`), zipFolder(OUT, NAME));
   return join(OUT, `${NAME}.zip`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
   const skip = option("--skip")?.split(",").filter(Boolean) ?? [];
