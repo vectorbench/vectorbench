@@ -31,13 +31,13 @@
 // asked again next run. An answer that is refused, cut off or not a drawable
 // SVG is final: it's logged, the model has no drawing for that prompt.
 
-import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { instruction, maxOutputTokens, models, prompts } from '../bench.config.mjs';
 import { cleanSvg } from '../worker/svg.js';
 import { ProviderError, providers, routeFor, timing } from './providers.mjs';
+import { writeSheet } from './sheet.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CONCURRENCY = 3; // per provider
@@ -184,64 +184,8 @@ async function pool(tasks, limit) {
   );
 }
 
-const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-
 /** Rebuilds manifest.json and the review sheet from what's on disk. */
-async function writeIndex() {
-  const entries = [];
-  const sections = [];
-  for (const prompt of prompts) {
-    const cells = [];
-    for (const model of models) {
-      const log = await readLog(prompt, model);
-      if (!log) continue;
-      if (log.outcome === 'drawn' && existsSync(svgPath(prompt, model))) {
-        // The setting this drawing was asked at, which can differ from the model's setting now.
-        entries.push({ prompt: prompt.id, model: model.id, file: `${prompt.id}/${model.id}.svg`, effort: log.effort ?? null });
-        cells.push(`<figure><img src="${prompt.id}/${model.id}.svg" alt="" loading="lazy"><figcaption>${escape(model.name)}</figcaption></figure>`);
-      } else {
-        cells.push(`<figure><p>${escape(log.outcome)}: ${escape(log.problem ?? 'no drawing')}</p><figcaption>${escape(model.name)}</figcaption></figure>`);
-      }
-    }
-    if (cells.length) sections.push(`<h2>${escape(prompt.text)}</h2>\n<div class="row">${cells.join('')}</div>`);
-  }
-
-  const used = new Set(entries.map((e) => e.model));
-  const drawn = new Set(entries.map((e) => e.prompt));
-  await mkdir(OUT, { recursive: true });
-  await writeFile(
-    join(OUT, 'manifest.json'),
-    JSON.stringify(
-      {
-        models: models.filter((m) => used.has(m.id)).map(({ id, name, provider }) => ({ id, name, provider })),
-        prompts: prompts.filter((p) => drawn.has(p.id)),
-        entries,
-      },
-      null,
-      2,
-    ) + '\n',
-  );
-  await writeFile(
-    join(OUT, 'index.html'),
-    `<!doctype html>
-<meta charset="utf-8">
-<title>VectorBench drawings</title>
-<style>
-  body { margin: 32px; background: #000; color: #eef2fa; font: 15px/1.4 system-ui, sans-serif; }
-  h1 { font-weight: 300; }
-  h2 { margin: 40px 0 12px; font-size: 18px; font-weight: 500; }
-  .row { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
-  figure { margin: 0; }
-  img, figure p { display: block; width: 100%; aspect-ratio: 1; margin: 0; background: #fff; object-fit: contain; }
-  figure p { display: grid; place-items: center; padding: 16px; box-sizing: border-box; background: #1a1f2b; color: #ffb4a2; text-align: center; }
-  figcaption { padding: 6px 0; color: #8c95a8; }
-</style>
-<h1>${entries.length} drawings to look over before importing</h1>
-${sections.join('\n')}
-`,
-  );
-  return entries.length;
-}
+const writeIndex = () => writeSheet({ out: OUT, models, prompts });
 
 /* Run --------------------------------------------------------------------- */
 

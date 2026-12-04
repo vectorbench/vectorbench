@@ -16,7 +16,7 @@ const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 const HELP = `vectorbench ${version}: draw VectorBench's prompts with your own model (https://vectorbench.ai)
 
   vectorbench draw --model <id>     draw every prompt with one model and zip the drawings to send
-                                    (--prompt <id> for one first; \`vectorbench draw\` alone lists the options)
+                                    (--prompt <id> for one first; \`vectorbench draw --help\` lists the options)
   vectorbench doctor                check this machine has what a drawing run needs
   vectorbench prompts               list the prompts
   vectorbench dev                   run the site locally with made-up data (in a clone of the repository)

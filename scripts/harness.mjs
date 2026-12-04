@@ -47,7 +47,7 @@
 // model could finish a run through it, and six of 17 drawings came back over
 // the site's 200 KB limit, which nothing in the sandbox checked.
 
-import { spawn } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
@@ -59,6 +59,8 @@ import { maxOutputTokens, models as lineup, prompts, upcomingModels } from '../b
 // VB_EXTRA_MODELS, as rows shaped like bench.config.mjs's).
 const extraModels = process.env.VB_EXTRA_MODELS ? JSON.parse(process.env.VB_EXTRA_MODELS) : [];
 const models = [...lineup, ...upcomingModels, ...extraModels];
+/** The ids of the containers that are up, to take down if the run is stopped. */
+const running = new Set();
 import { PRICE_RATIO, VIA_CHECKED, keyOf, open } from '../harness/adapters/index.mjs';
 import { draw } from '../harness/loop.mjs';
 import { estimate } from '../harness/prices.mjs';
@@ -67,10 +69,15 @@ import { HARNESS, firstLimits, firstRequest, limits, request, tool } from '../ha
 import { IMAGE, imageId as sandboxImageId, openSandbox } from '../harness/sandbox.mjs';
 import { ProviderError } from '../src/model-apis.js';
 import { cleanSvg } from '../worker/svg.js';
-import { findChrome } from './doctor.mjs';
+import { INSTALLED, findChrome } from './doctor.mjs';
+import { writeSheet } from './sheet.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CONCURRENCY = Number(process.argv.includes('--concurrency') ? process.argv[process.argv.indexOf('--concurrency') + 1] : 3); // per provider
+if (!Number.isInteger(CONCURRENCY) || CONCURRENCY < 1) {
+  console.error('--concurrency takes a whole number, 1 or more.');
+  process.exit(1);
+}
 
 try {
   process.loadEnvFile(join(ROOT, '.env'));
@@ -186,20 +193,6 @@ async function readJson(path) {
   }
 }
 
-function run(command, commandArgs, { log } = {}) {
-  return new Promise((done) => {
-    const child = spawn(command, commandArgs, { cwd: ROOT, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = '';
-    child.stdout.on('data', (chunk) => (out += chunk));
-    child.stderr.on('data', (chunk) => (out += chunk));
-    child.on('error', (error) => done({ code: -1, out: String(error) }));
-    child.on('close', async (code) => {
-      if (log) await writeFile(log, out);
-      done({ code, out });
-    });
-  });
-}
-
 /** Chromium on this machine: the last word on whether the file draws. */
 async function openRenderer() {
   const { chromium } = await import('playwright-core');
@@ -275,6 +268,7 @@ async function ask(prompt, model, renderer, imageId) {
   let result;
   try {
     sandbox = await openSandbox({ image: version.image, commandSeconds: budget.commandSeconds });
+    running.add(sandbox.id);
     if (probe) {
       await sandbox.run(
         `python3 -c "from PIL import Image, ImageDraw, ImageFont; i = Image.new('RGB', (480, 200), 'white'); ImageDraw.Draw(i).text((110, 40), '${number}', fill='black', font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 110)); i.save('probe.png')"`,
@@ -311,6 +305,7 @@ async function ask(prompt, model, renderer, imageId) {
     if (probe) result.probe = { sent: number, answer: (await sandbox.read('answer.txt'))?.trim() ?? null, seen: (await sandbox.read('seen.txt'))?.trim() ?? null };
   } finally {
     await sandbox?.close();
+    running.delete(sandbox?.id);
   }
   await saveRun(folder, result);
 
@@ -470,13 +465,22 @@ ${sections.join('\n')}
   );
 }
 
+// The plain-request drawings are in the repository, not in the npm package: without them there is nothing to compare with.
+const COMPARES = existsSync(join(ROOT, 'drawings'));
+
+/** index.html and manifest.json for everything in OUT, and compare.html where there is something to compare with. */
+async function writeSheets(asked) {
+  // In a clone the manifest is what `npm run arena -- import` reads, so it lists the lineup; a partner's own model is always in.
+  await writeSheet({ out: OUT, models: INSTALLED ? models : [...lineup, ...extraModels], prompts });
+  if (COMPARES) await writeComparison(asked);
+}
+
 /* Run --------------------------------------------------------------------- */
 
 const asked = probe ? [PROBE] : prompts.filter((p) => onlyPrompts.includes(p.id));
 if (flag('sheet')) {
-  await run('node', ['scripts/generate.mjs', '--sheet', '--out', OUT]);
-  await writeComparison(asked);
-  console.log(`Rebuilt ${shown(OUT)}/compare.html and index.html.`);
+  await writeSheets(asked);
+  console.log(`Rebuilt ${shown(OUT)}/${COMPARES ? 'compare.html and ' : ''}index.html.`);
   process.exit(0);
 }
 const wanted = [];
@@ -497,7 +501,7 @@ for (const model of models.filter((m) => !onlyModels || onlyModels.includes(m.id
 }
 if (!wanted.length) {
   console.log('Nothing to ask.');
-  if (!probe) await writeComparison(asked);
+  if (!probe) await writeSheets(asked);
   process.exit(0);
 }
 console.log(`${wanted.length} runs to make, into ${shown(OUT)}/:`);
@@ -506,6 +510,15 @@ if (flag('dry-run')) process.exit(0);
 
 const imageId = await sandboxImageId(version.image);
 if (!imageId) fail(`The sandbox image ${version.image} is missing. \`npm run partner\` (or \`vectorbench draw\`) builds it; the build command itself is in harness/Dockerfile.`);
+
+// Stopped by hand (Ctrl-C): the containers would otherwise sit there for hours.
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.once(signal, () => {
+    if (running.size) spawnSync('docker', ['rm', '-f', ...running], { stdio: 'ignore' });
+    console.error(`\nStopped. The drawings that have an answer are kept: the same command picks up the rest.`);
+    process.exit(130);
+  });
+}
 
 const renderer = await openRenderer();
 const queues = new Map();
@@ -540,8 +553,7 @@ await Promise.all([...queues.values()].map((tasks) => pool(tasks, CONCURRENCY)))
 await renderer.close();
 
 if (!probe) {
-  await run('node', ['scripts/generate.mjs', '--sheet', '--out', OUT]);
-  await writeComparison(asked);
-  console.log(`\nLook them over in ${shown(OUT)}/compare.html (beside the plain-request drawings) or ${shown(OUT)}/index.html.`);
+  await writeSheets(asked);
+  console.log(`\nLook them over in ${COMPARES ? `${shown(OUT)}/compare.html (beside the plain-request drawings) or ` : ''}${shown(OUT)}/index.html.`);
 }
 await writeFile(join(OUT, 'summary.txt'), lines.join('\n') + '\n');

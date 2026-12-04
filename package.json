@@ -1,6 +1,6 @@
 {
   "name": "vectorbench",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "description": "Draw VectorBench's SVG prompts with your own model, in the same sandbox as the benchmark at vectorbench.ai",
   "homepage": "https://vectorbench.ai",
   "repository": {
@@ -29,6 +29,7 @@
     "scripts/harness.mjs",
     "scripts/doctor.mjs",
     "scripts/zip.mjs",
+    "scripts/sheet.mjs",
     "harness/*.mjs",
     "harness/adapters/",
     "harness/box/",

@@ -42,7 +42,23 @@ const COMMAND = process.env.VB_COMMAND || 'npm run partner --';
 
 loadEnv();
 
-const args = process.argv.slice(2);
+const OPTIONS = `  --model <id>       the model to draw with (the only one that is needed)
+  --prompt <ids>     only these prompts, comma-separated: one first shows the cost (\`vectorbench prompts\` lists them)
+  --via <provider>   for a model we don't list: whose API answers (${PROVIDERS.join(', ')})
+  --api-model <id>   for a model we don't list: its id at that API, if it differs from --model
+  --effort <level>   for a model we don't list: its highest reasoning setting, up to max
+  --name <name>      for a model we don't list: what to call it
+  --codex            an OpenAI model through the Codex CLI, on your ChatGPT plan (the default when OPENAI_API_KEY isn't set)
+  --grok-build       an xAI model through Grok Build, on your Grok plan (the default when XAI_API_KEY isn't set)
+  --api              a Claude model on ANTHROPIC_API_KEY, instead of Claude Code on your Claude plan
+  --dry-run          show what would be asked and what is missing, and ask nothing
+  --out <dir>        where to write
+  --concurrency <n>  drawings at once (default 3)`;
+const VALUED = ['model', 'prompt', 'via', 'api-model', 'effort', 'name', 'out', 'concurrency'];
+const FLAGS = ['codex', 'grok-build', 'api', 'dry-run', 'help'];
+
+// --name=value is the same as --name value.
+const args = process.argv.slice(2).flatMap((arg) => (/^--[a-z-]+=/.test(arg) ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg]));
 const flag = (name) => args.includes(`--${name}`);
 const option = (name) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined);
 const dryRun = flag('dry-run');
@@ -51,10 +67,25 @@ const stop = (message) => {
   process.exit(1);
 };
 
+if (flag('help') || args.includes('-h')) {
+  console.log(`${COMMAND} --model <id> [options]\n\n${OPTIONS}\n\nThe models we list: ${[...lineup, ...upcomingModels].map((m) => m.id).join(', ')}.`);
+  process.exit(0);
+}
+// A mistyped option would otherwise be dropped without a word, and the run would not be the one that was meant.
+for (let i = 0; i < args.length; i++) {
+  const name = args[i].startsWith('--') ? args[i].slice(2) : null;
+  if (name === null) stop(`"${args[i]}" isn't an option. The options:\n\n${OPTIONS}`);
+  if (VALUED.includes(name)) {
+    if (args[i + 1] === undefined || args[i + 1].startsWith('--')) stop(`--${name} takes a value. The options:\n\n${OPTIONS}`);
+    i++;
+  } else if (!FLAGS.includes(name)) stop(`There is no --${name} option. The options:\n\n${OPTIONS}`);
+}
+if (option('concurrency') && !/^[1-9]\d*$/.test(option('concurrency'))) stop('--concurrency takes a whole number, 1 or more.');
+
 /* The model ---------------------------------------------------------------- */
 
 const id = option('model');
-if (!id || id.startsWith('--') || id.includes(',')) stop(`Name one model: ${COMMAND} --model <id>\nThe ones we list: ${[...lineup, ...upcomingModels].map((m) => m.id).join(', ')}.\nAny other: add --via <${PROVIDERS.join('|')}> --effort <its highest reasoning setting>.`);
+if (!id || id.includes(',')) stop(`Name one model: ${COMMAND} --model <id>\nThe ones we list: ${[...lineup, ...upcomingModels].map((m) => m.id).join(', ')}.\nAny other: add --via <${PROVIDERS.join('|')}> --effort <its highest reasoning setting>.\n\nThe options:\n\n${OPTIONS}`);
 
 let model = [...lineup, ...upcomingModels].find((m) => m.id === id);
 let extra = null;

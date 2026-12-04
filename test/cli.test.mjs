@@ -20,7 +20,7 @@ test('the package version starts with the harness version, so a new harness is a
 
 test('the package carries every file a drawing run loads, and no more than it lists', () => {
   // What `vectorbench draw` imports, straight or through the harness it starts.
-  const needed = ['bin/vectorbench.mjs', 'bench.config.mjs', 'scripts/partner.mjs', 'scripts/harness.mjs', 'scripts/doctor.mjs', 'scripts/zip.mjs', 'harness/loop.mjs', 'harness/sandbox.mjs', 'harness/adapters/index.mjs', 'harness/box/tools.py', 'harness/Dockerfile', 'worker/svg.js', 'src/model-apis.js'];
+  const needed = ['bin/vectorbench.mjs', 'bench.config.mjs', 'scripts/partner.mjs', 'scripts/harness.mjs', 'scripts/doctor.mjs', 'scripts/zip.mjs', 'scripts/sheet.mjs', 'harness/loop.mjs', 'harness/sandbox.mjs', 'harness/adapters/index.mjs', 'harness/box/tools.py', 'harness/Dockerfile', 'worker/svg.js', 'src/model-apis.js'];
   const covered = (path) => pkg.files.some((entry) => (entry.endsWith('/') ? path.startsWith(entry) : entry.includes('*') ? new RegExp(`^${entry.replaceAll('.', '\\.').replaceAll('*', '[^/]*')}$`).test(path) : path === entry));
   for (const path of needed) {
     assert.ok(existsSync(`${ROOT}${path}`), `${path} exists`);
@@ -46,7 +46,38 @@ test('draw is the partner run, and its examples name the command it was called b
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /billed to your OPENAI_API_KEY/);
   assert.match(run.stdout, /1 runs to make/);
-  assert.match(cli(['draw']).stderr, /Name one model: vectorbench draw --model <id>/);
+  assert.match(cli(['draw']).stderr, /Name one model: vectorbench draw --model <id>[^]*--dry-run/);
+});
+
+test('draw lists its options, and refuses one it does not have rather than dropping it', () => {
+  const help = cli(['draw', '--help']);
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /--grok-build[^]*--concurrency <n>/);
+  const typo = cli(['draw', '--model', 'gpt-6.2-astra', '--promt', 'chessboard', '--dry-run']);
+  assert.equal(typo.status, 1);
+  assert.match(typo.stderr, /There is no --promt option/);
+  assert.match(cli(['draw', '--model', 'gpt-6.2-astra', '--out', '--dry-run']).stderr, /--out takes a value/);
+  assert.match(cli(['draw', '--model', 'gpt-6.2-astra', '--concurrency', 'two', '--dry-run']).stderr, /whole number/);
+  const equals = cli(['draw', '--model=gpt-6.2-astra', `--prompt=${prompts[0].id}`, '--dry-run'], { OPENAI_API_KEY: 'x' });
+  assert.equal(equals.status, 0, equals.stderr);
+  assert.match(equals.stdout, /1 runs to make/);
+});
+
+test('everything a shipped script loads from this repository is shipped too', () => {
+  const covered = (path) => pkg.files.some((entry) => (entry.endsWith('/') ? path.startsWith(entry) : entry.includes('*') ? new RegExp(`^${entry.replaceAll('.', '\\.').replaceAll('*', '[^/]*')}$`).test(path) : path === entry));
+  const seen = new Set();
+  const visit = (path) => {
+    if (seen.has(path)) return;
+    seen.add(path);
+    assert.ok(covered(path), `${path} is loaded by the package and is in "files"`);
+    const source = readFileSync(`${ROOT}${path}`, 'utf8');
+    // Imports, and scripts started by path.
+    const named = [...source.matchAll(/(?:from\s+|import\(\s*)'(\.{1,2}\/[^']+)'/g)].map((m) => new URL(m[1], `file:///${path}`).pathname.slice(1));
+    const started = [...source.matchAll(/'(scripts\/[\w-]+\.mjs)'/g)].map((m) => m[1]).filter((file) => file !== 'scripts/dev.mjs');
+    for (const file of [...named, ...started]) visit(file);
+  };
+  for (const start of ['bin/vectorbench.mjs', 'scripts/partner.mjs', 'scripts/doctor.mjs']) visit(start);
+  assert.ok(seen.has('scripts/sheet.mjs'));
 });
 
 test('doctor names what a run needs and how each model could be asked', () => {
