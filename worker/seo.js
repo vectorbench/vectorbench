@@ -98,10 +98,10 @@ function beforeHeadEnd(html, markup) {
 /* Standings rows --------------------------------------------------------- */
 
 // A model that isn't released yet: src/tip.js shows the note on hover, focus or tap.
-const PRERELEASE_TIP = ' data-tip="Pre-release model" aria-description="Pre-release model"';
+const PRERELEASE_TIP = ' data-tip="A code name for a model that isn’t out yet" aria-description="A code name for a model that isn’t out yet"';
 
-/** The line under a pre-release model's name (src/tip.js writes the same words). */
-const prereleaseNote = (provider) => (provider ? `Test model from ${provider}` : 'Test model');
+/** The line under a stealth model's code name (src/tip.js writes the same words). */
+const prereleaseNote = () => 'Stealth test model';
 
 /** One row, as src/leaderboard.js draws it, without the beam (inline styles are blocked by our CSP). */
 function row(model) {
@@ -112,7 +112,7 @@ function row(model) {
   return (
     `<tr${model.provisional ? ' class="is-provisional"' : ''}>` +
     `<td class="col-rank">${rank}</td>` +
-    `<th class="col-model" scope="row"><a class="model-name" href="${escapeHtml(modelPath(model.id))}"${model.prerelease ? PRERELEASE_TIP : ''}>${escapeHtml(model.name)}</a>${provider}${model.prerelease ? `<span class="test-note">${escapeHtml(prereleaseNote(model.provider))}</span>` : ''}</th>` +
+    `<th class="col-model" scope="row"><a class="model-name" href="${escapeHtml(modelPath(model.id))}"${model.prerelease ? PRERELEASE_TIP : ''}>${escapeHtml(model.name)}</a>${provider}${model.prerelease ? `<span class="test-note">${escapeHtml(prereleaseNote())}</span>` : ''}</th>` +
     `<td class="col-rating"><span class="rating">${count(Math.round(model.rating))}</span>` +
     `<span class="rating-range">${up === down ? `±${up}` : `+${up} −${down}`}</span></td>` +
     `<td class="col-span"></td>` +
@@ -297,7 +297,7 @@ function modelPage(html, data, model, record) {
 
   page = fill(page, 'model-name', model.prerelease ? `<span tabindex="0"${PRERELEASE_TIP}>${escapeHtml(name)}</span>` : escapeHtml(name));
   if (model.prerelease) {
-    const note = `<p class="test-note">${escapeHtml(prereleaseNote(model.provider))}</p>`;
+    const note = `<p class="test-note">${escapeHtml(prereleaseNote())}</p>`;
     page = page.replace('</h1>', () => `</h1>\n        ${note}`);
   }
   page = fill(page, 'model-lede', escapeHtml(lede));

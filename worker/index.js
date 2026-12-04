@@ -1,7 +1,9 @@
 // vectorbench.ai: static pages from dist/ plus the arena API under /api/.
 //
 //   GET  /api/matchup            two drawings of one prompt, models hidden
-//   POST /api/votes              records a vote, answers with who drew what
+//   POST /api/votes              records a vote (and any judgments by criterion made with it), answers with who drew what
+//   POST /api/criteria           after a vote: which SVG was better on each criterion (optional)
+//   GET  /api/criteria           each model's win rate on each criterion
 //   POST /api/pass               trades a passed bot check for a day's voter pass
 //   GET  /api/leaderboard        the current ratings
 //   GET  /api/entries/<id>.svg   one drawing, served as an inert image
@@ -30,11 +32,13 @@
 // the cron trigger as a backstop.
 
 import { advanceRound } from './round.js';
+import { CRITERIA_COUNTS, CRITERIA_MIN_JUDGMENTS, CRITERIA_WINDOW_MS, CRITERION_OUTCOMES, criteriaFor, criteriaList, tally } from './criteria.js';
 import { PROVIDERS, SESSION_MS, STATE_MS, authorizeUrl, available, identify, pkceChallenge, randomToken, seal, unseal } from './apply.js';
 import { PASS_MS, addressKeys, passIsValid, passedTurnstile, signPass } from './guard.js';
 import { BASE, BOOTSTRAP_ROUNDS, INIT_RATING, MIN_VOTES_TO_RANK as PROVISIONAL_VOTES, SCALE, rate } from './rating.js';
 import { drawPair, motionLed, pairKey } from './deal.js';
-import { SetupError, effortLabel, hashPartnerKey, newPartnerKey, partnerNotice, readPartnerKey, readRun, readSet } from './partner.js';
+import { verifyAttestation } from './attest.js';
+import { SetupError, effortLabel, hashPartnerKey, newPartnerKey, partnerNotice, readPartnerKey, readRun, readSet, readSigned } from './partner.js';
 import { seoResponse } from './seo.js';
 import { MAX_SVG_BYTES, SvgError, cleanSvg } from './svg.js';
 import { PostError, fetchPost } from './xpost.js';
@@ -78,6 +82,8 @@ const POOL_TTL_MS = 30_000;
 // LEADERBOARD_SHARED_S. The voter's own location drops its copy at once.
 const RATINGS_MIN_AGE_MS = 3_000;
 const LEADERBOARD_SHARED_S = 2;
+// The criteria chart moves slowly: far fewer judgments than votes.
+const CRITERIA_SHARED_S = 30;
 // The audience figures on /sponsors move slowly: one count serves five minutes.
 const AUDIENCE_SHARED_S = 300;
 const OUTCOMES = new Set(['left', 'right', 'tie', 'both_bad']);
@@ -212,6 +218,10 @@ async function route(request, url, env, ctx) {
   }
   if (method === 'POST' && pathname === '/api/votes') return postVote(request, env, ctx);
   if (method === 'POST' && pathname === '/api/pass') return postPass(request, url, env);
+  if (method === 'POST' && pathname === '/api/criteria') return postCriteria(request, env);
+  if (method === 'GET' && pathname === '/api/criteria') {
+    return cached(request, ctx, async () => json(await criteriaBoard(env)), { shared: CRITERIA_SHARED_S });
+  }
   if (method === 'GET' && pathname === '/api/leaderboard') {
     return cached(request, ctx, () => getLeaderboard(env), { shared: LEADERBOARD_SHARED_S });
   }
@@ -672,6 +682,8 @@ async function getMatchup(request, url, env) {
         prompt: currentPool.prompts.get(drawn.promptId),
         left: `/api/entries/${drawn.pair[0]}.svg`,
         right: `/api/entries/${drawn.pair[1]}.svg`,
+        // What the pair can be judged on, besides the vote (worker/criteria.js).
+        criteria: criteriaFor(drawn.pair.some((entry) => currentPool.animated.has(entry))),
       },
       // The page clears the bot check while the visitor looks at the pair.
       ...(checkOn(env) && !(await hasPass(request, env)) ? { check: env.TURNSTILE_SITE_KEY } : {}),
@@ -932,6 +944,17 @@ async function modelEfforts(env, entryIds = null) {
  * the database is far from most voters, so each one waited on in turn costs a
  * full round trip.
  */
+/** The address of the signed run a drawing came from, or null. */
+function signedRun(proof) {
+  if (!proof) return null;
+  try {
+    const { run } = JSON.parse(proof);
+    return typeof run === 'string' && run.startsWith('https://github.com/') ? run : null;
+  } catch {
+    return null;
+  }
+}
+
 async function reveal(env, matchup, outcome, ctx = null) {
   const pair = [matchup.left_entry, matchup.right_entry];
   const [gate, { results }, efforts, shares] = await Promise.all([
@@ -939,7 +962,7 @@ async function reveal(env, matchup, outcome, ctx = null) {
     env.DB.prepare(
       `SELECT e.id, e.source, e.credit_platform, e.credit_handle, e.credit_user_id, e.credit_also,
               e.post_id, e.post_url, e.post_text, e.post_author, e.post_handle, e.post_date, e.post_checked_at,
-              e.effort, m.id AS model_id, m.name, m.provider, m.prerelease, r.rating, r.rank, r.votes
+              e.effort, e.animated, e.proof, m.id AS model_id, m.name, m.provider, m.prerelease, r.rating, r.rank, r.votes
        FROM entries e JOIN models m ON m.id = e.model_id
        LEFT JOIN ratings r ON r.model_id = m.id
        WHERE e.id IN (?, ?)`,
@@ -956,6 +979,8 @@ async function reveal(env, matchup, outcome, ctx = null) {
       // is the one this drawing was made at.
       model: { id: row.model_id, name: row.name, provider: row.provider, prerelease: Boolean(row.prerelease), efforts: efforts.get(row.model_id) ?? [] },
       effort: row.effort ?? null,
+      // Made on GitHub by our workflow and signed (worker/attest.js): the run's address, for anyone to check.
+      signed: signedRun(row.proof),
       rating: gate.open && row.votes >= PROVISIONAL_VOTES ? Math.round(row.rating) : null,
       rank: gate.open && row.votes >= PROVISIONAL_VOTES ? row.rank : null,
       credit: credit(row),
@@ -969,12 +994,15 @@ async function reveal(env, matchup, outcome, ctx = null) {
     left: side(matchup.left_entry),
     right: side(matchup.right_entry),
     board: { open: gate.open, votes: gate.votes, goal: gate.goal, perModel: gate.perModel, fewest: gate.fewest },
+    // What this pair can be judged on next (POST /api/criteria).
+    criteria: criteriaFor(results.some((row) => row.animated)),
   };
 }
 
 async function postVote(request, env, ctx) {
   if (votingPaused(env)) throw new HttpError(503, 'Voting is paused for a moment. Your vote wasn’t counted.', 'paused');
-  const { matchup: matchupId, outcome } = await body(request);
+  // `picks` is optional: which SVG was better on each criterion, chosen before voting.
+  const { matchup: matchupId, outcome, picks } = await body(request);
   if (typeof matchupId !== 'string' || !OUTCOMES.has(outcome)) throw new HttpError(400, 'That vote is missing something.');
   // Before anything touches the database: no pass, no vote.
   if (checkOn(env) && !(await hasPass(request, env))) {
@@ -992,7 +1020,7 @@ async function postVote(request, env, ctx) {
     env.DB.prepare(`SELECT * FROM matchups WHERE id = ?`).bind(matchupId),
     env.DB.prepare(`SELECT outcome FROM votes WHERE matchup_id = ?`).bind(matchupId),
     env.DB.prepare(
-      `SELECT e.id, e.model_id FROM matchups mu JOIN entries e ON e.id IN (mu.left_entry, mu.right_entry) WHERE mu.id = ?`,
+      `SELECT e.id, e.model_id, e.animated FROM matchups mu JOIN entries e ON e.id IN (mu.left_entry, mu.right_entry) WHERE mu.id = ?`,
     ).bind(matchupId),
     votesSince('voter_id', voterId, 60_000),
     votesSince('voter_id', voterId, 86_400_000),
@@ -1066,7 +1094,9 @@ async function postVote(request, env, ctx) {
 
   try {
     // One transaction: a vote that is stored is always counted exactly once.
-    await env.DB.batch(uncounted ? [insertVote] : [insertVote, ...tally]);
+    // Judgments by criterion ride along; one that makes no sense is dropped, not the vote.
+    const judged = criteriaWrites(env, matchup.id, picks, models.some((m) => m.animated), cast, { strict: false });
+    await env.DB.batch(uncounted ? [insertVote, ...judged] : [insertVote, ...tally, ...judged]);
   } catch (error) {
     // Two clicks raced; the first one stands.
     if (!String(error?.message).includes('UNIQUE')) throw error;
@@ -1079,6 +1109,85 @@ async function postVote(request, env, ctx) {
   ctx.waitUntil(refreshRatings(env).catch((error) => console.error(error)));
   if (!uncounted) forget(request, ctx, '/api/leaderboard');
   return json(await reveal(env, matchup, outcome, ctx));
+}
+
+/* Judging by criterion ---------------------------------------------------- */
+
+/**
+ * The statements that store `picks` ({ criterion id: 'left' | 'right' | 'tie' | null })
+ * for a pair: a criterion sent again changes the answer and null takes it
+ * back. Strict, a pick the pair can't have is an error; otherwise it is left out.
+ */
+function criteriaWrites(env, matchupId, picks, animated, cast, { strict = true } = {}) {
+  const bad = (message) => {
+    if (strict) throw new HttpError(400, message);
+  };
+  if (!picks || typeof picks !== 'object' || Array.isArray(picks)) return [];
+  const allowed = new Set(criteriaFor(animated));
+  const writes = [];
+  for (const [criterion, outcome] of Object.entries(picks)) {
+    if (!allowed.has(criterion)) bad('That pair can’t be judged on that.');
+    else if (outcome === null) {
+      writes.push(env.DB.prepare(`DELETE FROM criteria_votes WHERE matchup_id = ? AND criterion = ?`).bind(matchupId, criterion));
+    } else if (CRITERION_OUTCOMES.has(outcome)) {
+      writes.push(
+        env.DB.prepare(
+          `INSERT INTO criteria_votes (matchup_id, criterion, outcome, created_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT (matchup_id, criterion) DO UPDATE SET outcome = excluded.outcome, created_at = excluded.created_at`,
+        ).bind(matchupId, criterion, outcome, cast),
+      );
+    } else bad('That judgment is missing something.');
+  }
+  return writes;
+}
+
+/**
+ * After a vote: which SVG was better on each criterion, `picks` being
+ * { criterion id: 'left' | 'right' | 'tie' | null }. Only the browser that
+ * cast the vote can add to it, and only for a while. Sending a criterion
+ * again changes the answer; null takes it back.
+ */
+async function postCriteria(request, env) {
+  if (votingPaused(env)) throw new HttpError(503, 'Voting is paused for a moment.', 'paused');
+  const { matchup: matchupId, picks } = await body(request);
+  if (typeof matchupId !== 'string' || !picks || typeof picks !== 'object' || Array.isArray(picks)) {
+    throw new HttpError(400, 'That judgment is missing something.');
+  }
+  const [found, moving] = await env.DB.batch([
+    env.DB.prepare(`SELECT voter_id, created_at FROM votes WHERE matchup_id = ?`).bind(matchupId),
+    env.DB.prepare(
+      `SELECT MAX(e.animated) AS animated FROM votes v JOIN entries e ON e.id IN (v.left_entry, v.right_entry) WHERE v.matchup_id = ?`,
+    ).bind(matchupId),
+  ]);
+  const vote = found.results[0];
+  if (!vote) throw new HttpError(409, 'Vote on the pair first.', 'no_vote');
+  if ((readVoter(request) ?? '') !== vote.voter_id) throw new HttpError(403, 'That pair was judged in another browser.', 'expired');
+  if (Date.now() - Date.parse(vote.created_at) > CRITERIA_WINDOW_MS) throw new HttpError(410, 'That pair is closed now.', 'expired');
+
+  const writes = criteriaWrites(env, matchupId, picks, Boolean(moving.results[0]?.animated), now());
+  if (!writes.length) throw new HttpError(400, 'That judgment is missing something.');
+  await env.DB.batch(writes);
+  return json({ saved: writes.length });
+}
+
+/**
+ * What GET /api/criteria answers with: every listed model's record on each
+ * criterion, from the judgments of the votes the ratings are fitted from.
+ * Closed while the leaderboard is.
+ */
+async function criteriaBoard(env) {
+  const board = await leaderboard(env);
+  if (board.locked) return board;
+  const { results } = await env.DB.prepare(CRITERIA_COUNTS).all();
+  const records = tally(results);
+  return {
+    criteria: criteriaList(),
+    showFrom: CRITERIA_MIN_JUDGMENTS,
+    judgments: results.reduce((sum, row) => sum + row.n, 0),
+    models: board.models.map(({ id, name, provider, prerelease, provisional, rank, rating }) => ({
+      id, name, provider, prerelease, provisional, rank, rating, criteria: records.get(id) ?? {},
+    })),
+  };
 }
 
 /* Leaderboard ------------------------------------------------------------ */
@@ -1619,9 +1728,16 @@ async function postPartnerDrawing(request, env) {
 
   let set;
   let run;
+  // A drawing `vectorbench draw` made on GitHub comes signed: then the reasoning
+  // setting is the one the run asked at, whatever was typed here.
+  let signed = null;
   try {
     set = readSet(data, { models: await listedModels(env) });
     run = readRun(data);
+    if (data.attestation != null || data.record != null) {
+      signed = await readSigned(data, { verify: verifyAttestation, digest: sha256 });
+      set = { ...set, effort: signed.effort, params: { ...set.params, madeWith: `vectorbench ${signed.proof.package ?? ''} on GitHub, signed`.replace('  ', ' ') } };
+    }
   } catch (error) {
     if (error instanceof SetupError) throw new HttpError(400, error.message, error.field);
     throw error;
@@ -1664,19 +1780,19 @@ async function postPartnerDrawing(request, env) {
   // whatever became of it. Checked again here, so two sends at once keep one.
   const inserted = await env.DB.prepare(
     `INSERT INTO entries (id, prompt_id, model_id, svg, svg_hash, status, source, partner_id, setup_id,
-                          credit_platform, credit_handle, credit_user_id, effort, run, created_at, dataset_ok)
-     SELECT ?1, ?2, ?3, ?4, ?5, 'pending', 'community', ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14
+                          credit_platform, credit_handle, credit_user_id, effort, run, created_at, dataset_ok, proof)
+     SELECT ?1, ?2, ?3, ?4, ?5, 'pending', 'community', ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15
      WHERE NOT EXISTS (SELECT 1 FROM entries WHERE partner_id = ?6 AND model_id = ?3 AND prompt_id = ?2)
        AND NOT EXISTS (SELECT 1 FROM entries WHERE svg_hash = ?5)`,
   )
     .bind(
       id, prompt.id, set.model, drawing.svg, hash, partner.id, setId,
       partner.credit_platform, partner.credit_handle, partner.credit_user_id, effortLabel(set.effort),
-      Object.keys(run).length ? JSON.stringify(run) : null, at, openData(data),
+      Object.keys(run).length ? JSON.stringify(run) : null, at, openData(data), signed ? JSON.stringify(signed.proof) : null,
     )
     .run();
   if (!inserted.meta.changes) throw new HttpError(409, `You’ve already sent an SVG of ${prompt.id} from this model. The first answer stands.`, 'duplicate');
-  return json({ drawing: { id, prompt: prompt.id, model: set.model, status: 'pending', createdAt: at } }, 201);
+  return json({ drawing: { id, prompt: prompt.id, model: set.model, status: 'pending', signed: Boolean(signed), createdAt: at } }, 201);
 }
 
 /**

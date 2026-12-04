@@ -258,3 +258,29 @@ export function simulateVotes(liveEntries, total = 2600, seed = 20261115) {
   }
   return votes;
 }
+
+/**
+ * Judgments by criterion for some of those votes: about one vote in three
+ * comes with a few. Each made-up model is a little better or worse than its
+ * rating at each criterion, so the leaderboard's criteria chart has a shape.
+ * `criteria` is bench.config.mjs's list; motion is left out, since none of
+ * these drawings move. Answers with { vote: index into `votes`, criterion, outcome }.
+ */
+export function simulateCriteria(votes, criteria, seed = 20261205) {
+  const rand = mulberry32(seed);
+  const asked = criteria.filter((c) => !c.when);
+  const skill = new Map(models.map((m) => [m.id, m.skill]));
+  const lean = (model, criterion) => ((hash(`${model}/${criterion}`) % 1000) / 1000 - 0.5) * 220;
+  const judged = [];
+  votes.forEach((vote, index) => {
+    if (rand() > 0.34) return;
+    for (const c of asked) {
+      if (rand() > 0.55) continue;
+      const left = skill.get(vote.leftModel) + lean(vote.leftModel, c.id);
+      const right = skill.get(vote.rightModel) + lean(vote.rightModel, c.id);
+      const outcome = rand() < 0.12 ? 'tie' : rand() < winProbability(left, right) ? 'left' : 'right';
+      judged.push({ vote: index, criterion: c.id, outcome });
+    }
+  });
+  return judged;
+}

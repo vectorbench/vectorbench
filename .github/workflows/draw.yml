@@ -1,0 +1,177 @@
+# Draws VectorBench's prompts with one model, on a GitHub-hosted runner, and
+# signs each drawing. `vectorbench draw` (scripts/verified.mjs) calls this from
+# a repository of the partner's, with their API key as a secret.
+#
+# What the signature is worth: GitHub signs each drawing and the record of its
+# run with a certificate that names THIS file, at the tag it was called by, and
+# says it ran on a GitHub-hosted runner. The caller chooses the model, the
+# prompts and the key, and nothing else: the code that asks the model is
+# checked out below from this repository at this workflow's own commit, never
+# from the caller's. vectorbench.ai checks the certificate (worker/attest.js).
+#
+# So that this stays true:
+#   - nothing here reads `vars`, a cache, or anything else the caller's
+#     repository can set; inputs reach scripts as environment variables only
+#   - the caller's secrets are named one by one, and are only ever a key
+#   - the site accepts only a release tag (refs/tags/v…) as the signer, since
+#     a branch, a pull request or a fork's commit can carry someone else's code
+name: Draw
+
+on:
+  workflow_call:
+    inputs:
+      model:
+        description: The model to draw with, as bench.config.mjs lists it
+        required: true
+        type: string
+      prompts:
+        description: Prompt ids, comma-separated (empty for all of them)
+        required: false
+        type: string
+        default: ''
+      via:
+        description: "For a model we don't list: whose API answers"
+        required: false
+        type: string
+        default: ''
+      api_model:
+        description: "For a model we don't list: its id at that API"
+        required: false
+        type: string
+        default: ''
+      effort:
+        description: "For a model we don't list: its highest reasoning setting"
+        required: false
+        type: string
+        default: ''
+    secrets:
+      ANTHROPIC_API_KEY:
+        required: false
+      OPENAI_API_KEY:
+        required: false
+      GEMINI_API_KEY:
+        required: false
+      XAI_API_KEY:
+        required: false
+      OPENROUTER_API_KEY:
+        required: false
+
+permissions: {}
+
+jobs:
+  plan:
+    name: Which prompts
+    # A named image, not ubuntu-latest: the drawing is checked with the Chrome and Docker this one carries.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      prompts: ${{ steps.list.outputs.prompts }}
+    steps:
+      - name: Find this workflow's own commit
+        id: self
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            // The run's OIDC token names the called workflow and its commit; the `github` context names the caller's.
+            const claims = JSON.parse(Buffer.from((await core.getIDToken('vectorbench')).split('.')[1], 'base64url').toString());
+            const ref = claims.job_workflow_ref;
+            const [path] = ref.split('@');
+            core.setOutput('repository', path.split('/').slice(0, 2).join('/'));
+            core.setOutput('ref', ref);
+            core.setOutput('sha', claims.job_workflow_sha);
+            if (claims.runner_environment !== 'github-hosted') core.setFailed('This runs on GitHub-hosted runners only.');
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.self.outputs.repository }}
+          ref: ${{ steps.self.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: List the prompts
+        id: list
+        env:
+          MODEL: ${{ inputs.model }}
+          PROMPTS: ${{ inputs.prompts }}
+        run: node scripts/verified.mjs plan >> "$GITHUB_OUTPUT"
+
+  draw:
+    name: ${{ matrix.prompt }}
+    needs: plan
+    # A named image, not ubuntu-latest: the drawing is checked with the Chrome and Docker this one carries.
+    runs-on: ubuntu-24.04
+    # A drawing has an hour; the sandbox image takes a few minutes to build.
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        prompt: ${{ fromJSON(needs.plan.outputs.prompts) }}
+    steps:
+      - name: Find this workflow's own commit
+        id: self
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const claims = JSON.parse(Buffer.from((await core.getIDToken('vectorbench')).split('.')[1], 'base64url').toString());
+            const ref = claims.job_workflow_ref;
+            const [path] = ref.split('@');
+            core.setOutput('repository', path.split('/').slice(0, 2).join('/'));
+            core.setOutput('ref', ref);
+            core.setOutput('sha', claims.job_workflow_sha);
+            if (claims.runner_environment !== 'github-hosted') core.setFailed('This runs on GitHub-hosted runners only.');
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.self.outputs.repository }}
+          ref: ${{ steps.self.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Draw
+        env:
+          MODEL: ${{ inputs.model }}
+          PROMPT: ${{ matrix.prompt }}
+          VIA: ${{ inputs.via }}
+          API_MODEL: ${{ inputs.api_model }}
+          EFFORT: ${{ inputs.effort }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          VB_WORKFLOW_REF: ${{ steps.self.outputs.ref }}
+          VB_WORKFLOW_SHA: ${{ steps.self.outputs.sha }}
+        run: |
+          args=(--local --api --model "$MODEL" --prompt "$PROMPT" --out "$RUNNER_TEMP/out")
+          if [ -n "$VIA" ]; then
+            args+=(--via "$VIA" --effort "$EFFORT")
+            if [ -n "$API_MODEL" ]; then args+=(--api-model "$API_MODEL"); fi
+          fi
+          # A model's answer that isn't a drawing is still its answer: the record below says so, and is signed too.
+          node scripts/partner.mjs "${args[@]}" || true
+          node scripts/verified.mjs record --out "$RUNNER_TEMP/out" --model "$MODEL" --prompt "$PROMPT"
+      - name: Sign the drawing and its record
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/out/verified/*
+      - name: Put the signature beside them
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          PROMPT: ${{ matrix.prompt }}
+        run: cp "$BUNDLE" "$RUNNER_TEMP/out/verified/$PROMPT.sigstore.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: drawing-${{ matrix.prompt }}
+          path: ${{ runner.temp }}/out/verified/
+          if-no-files-found: error
+          retention-days: 30

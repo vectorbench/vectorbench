@@ -27,6 +27,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { criteria } from '../bench.config.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -48,6 +49,18 @@ export const voterId = (salt, voter) => createHmac('sha256', salt).update(String
 const csvCell = (value) => (/[",\n\r]/.test(String(value)) ? `"${String(value).replace(/"/g, '""')}"` : String(value));
 
 export const COLUMNS = ['day', 'voter', 'prompt', 'left_entry', 'right_entry', 'left_model', 'right_model', 'outcome'];
+
+// A vote's judgments by criterion (bench.config.mjs `criteria`): one CSV column each, `on_<id>`.
+const CRITERIA = criteria.map((c) => c.id);
+const CSV_COLUMNS = [...COLUMNS, 'think_ms', ...CRITERIA.map((id) => `on_${id}`)];
+const JUDGED = new Set(['left', 'right', 'tie']);
+
+/** What a vote row carries of its judgments (`row.criteria`: { id: outcome }), known criteria and answers only. */
+function judgments(row) {
+  const kept = {};
+  for (const id of CRITERIA) if (JUDGED.has(row.criteria?.[id])) kept[id] = row.criteria[id];
+  return kept;
+}
 
 /**
  * Votes in, dataset out. `rows` are votes as read from the database, with
@@ -87,6 +100,7 @@ export function shapeVotes({ rows, models = [], prompts = [], now, lagDays = DEF
       right_model: row.right_model,
       outcome: row.outcome,
       think_ms: thinkTime(row.think_ms),
+      criteria: judgments(row),
     }))
     .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 
@@ -100,6 +114,7 @@ export function shapeVotes({ rows, models = [], prompts = [], now, lagDays = DEF
       exported: votes.length,
       left_out: { ...leftOut, total: leftOut.not_counted + leftOut.not_public + leftOut.too_recent },
       voters: new Set(votes.map((v) => v.voter)).size,
+      judged: votes.filter((v) => Object.keys(v.criteria).length).length,
     },
     first_day: votes[0]?.day ?? null,
     last_day: votes.at(-1)?.day ?? null,
@@ -112,7 +127,8 @@ export function shapeVotes({ rows, models = [], prompts = [], now, lagDays = DEF
   };
 }
 
-export const toCsv = (votes) => [[...COLUMNS, 'think_ms'].join(','), ...votes.map((v) => [...COLUMNS, 'think_ms'].map((c) => csvCell(v[c])).join(','))].join('\n') + '\n';
+const csvValue = (vote, column) => (column.startsWith('on_') ? vote.criteria[column.slice(3)] ?? '' : vote[column]);
+export const toCsv = (votes) => [CSV_COLUMNS.join(','), ...votes.map((v) => CSV_COLUMNS.map((c) => csvCell(csvValue(v, c))).join(','))].join('\n') + '\n';
 export const toJsonl = (votes) => votes.map((v) => JSON.stringify(v)).join('\n') + (votes.length ? '\n' : '');
 
 /** The Hugging Face dataset card. */
@@ -151,10 +167,17 @@ It only has votes made on or before ${manifest.cutoff}.
 - \`day\`: the UTC date of the vote, YYYY-MM-DD.
 - \`voter\`: a 12 character id for the person who voted. It is only the same person within this export.
 - \`prompt\`: the prompt id, as in \`prompts.json\`.
-- \`left_entry\`, \`right_entry\`: the ids of the two drawings.
+- \`left_entry\`, \`right_entry\`: the ids of the two drawings. Our own drawings are in https://huggingface.co/datasets/vectorbench/drawings under the same id (\`entry_id\`); drawings by partners or from posts on X are not.
 - \`left_model\`, \`right_model\`: the model id behind each drawing, as in \`models.json\`.
 - \`outcome\`: \`left\` or \`right\` for the drawing that won, \`tie\` if both were as good, \`both_bad\` if neither was good.
 - \`think_ms\`: how long the voter looked before voting, in milliseconds, rounded to the nearest 100 and capped at 120000. Only in the CSV and JSONL.
+- \`criteria\` (JSONL) or the \`on_…\` columns (CSV): which drawing the voter called better on single criteria, where they said. It is optional, so most votes have none. Each is \`left\`, \`right\` or \`tie\`; an empty cell means the voter didn't say.
+
+## The criteria
+
+A voter can also say which drawing is better on each of these, before or after voting. These answers never change the vote or the ratings.
+
+${criteria.map((c) => `- \`${c.id}\`: ${c.name}. ${c.hint}${c.when === 'animated' ? ' Only asked when at least one of the two drawings is animated.' : ''}`).join('\n')}
 
 Rows are sorted by day. Within a day the order is random.
 
@@ -256,7 +279,7 @@ function main() {
   let after = { at: '', rid: 0 };
   for (;;) {
     const page = query(
-      `SELECT v.rowid AS rid, v.created_at, v.voter_id, v.prompt_id, v.left_entry, v.right_entry, v.left_model, v.right_model,
+      `SELECT v.rowid AS rid, v.matchup_id, v.created_at, v.voter_id, v.prompt_id, v.left_entry, v.right_entry, v.left_model, v.right_model,
               v.outcome, v.think_ms, v.counted, le.status AS left_status, re.status AS right_status
        FROM votes v
        LEFT JOIN entries le ON le.id = v.left_entry
@@ -264,6 +287,18 @@ function main() {
        WHERE v.created_at <= '${cutoff.toISOString().replace(/'/g, '')}' AND (v.created_at, v.rowid) > ('${after.at}', ${Number(after.rid)})
        ORDER BY v.created_at, v.rowid LIMIT ${PAGE}`,
     );
+    // Each page's judgments by criterion, joined on here: the matchup id goes no further.
+    const judged = new Map();
+    for (const j of page.length
+      ? query(
+          `SELECT c.matchup_id, c.criterion, c.outcome FROM criteria_votes c JOIN votes v ON v.matchup_id = c.matchup_id
+           WHERE v.created_at >= '${String(page[0].created_at).replace(/'/g, '')}' AND v.created_at <= '${String(page.at(-1).created_at).replace(/'/g, '')}'`,
+        )
+      : []) {
+      if (!judged.has(j.matchup_id)) judged.set(j.matchup_id, {});
+      judged.get(j.matchup_id)[j.criterion] = j.outcome;
+    }
+    for (const row of page) row.criteria = judged.get(row.matchup_id) ?? {};
     rows.push(...page);
     if (page.length < PAGE) break;
     const last = page.at(-1);

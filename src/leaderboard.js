@@ -4,6 +4,7 @@
 // model drew one would spoil the blind vote in the Battle Room.
 
 import { api, count } from './api.js';
+import { mountCriteria } from './criteria.js';
 import { drawLeads, leadsInUse } from './leads.js';
 import { markPrerelease, prereleaseNote } from './tip.js';
 
@@ -59,7 +60,7 @@ export function row(model, { ticks, at }) {
   markPrerelease(link, model.prerelease);
   name.append(link);
   if (model.provider) name.append(el('span', 'model-provider', model.provider));
-  if (model.prerelease) name.append(el('span', 'test-note', prereleaseNote(model.provider)));
+  if (model.prerelease) name.append(el('span', 'test-note', prereleaseNote()));
 
   const rating = el('td', 'col-rating');
   rating.append(el('span', 'rating', count(Math.round(model.rating))));
@@ -113,6 +114,7 @@ function showLock(data, { summary, section }) {
   document.getElementById('lock-count').textContent = left
     ? `${count(data.votes)} so far. ${count(left)} to go.`
     : `${count(data.votes)} votes so far. The least-voted model has ${count(data.fewest)}.`;
+  document.getElementById('views')?.setAttribute('hidden', '');
   if (summary) {
     summary.textContent = 'Hidden until the votes are in.';
     summary.hidden = false;
@@ -194,6 +196,8 @@ export async function mountLeaderboard() {
     }
 
     reveal(table);
+    // The switch between the two charts, on the leaderboard page.
+    document.getElementById('views')?.removeAttribute('hidden');
     reveal(document.getElementById('board-note'));
     if (section) {
       section.querySelector('.favorites-head .home-link')?.removeAttribute('hidden');
@@ -220,6 +224,7 @@ export async function mountLeaderboard() {
     show(data);
   }
 
+  mountCriteria();
   await refresh();
   // Votes keep arriving, so the page follows them while it is in view.
   setInterval(() => {

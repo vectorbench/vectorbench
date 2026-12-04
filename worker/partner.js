@@ -154,3 +154,73 @@ That isn’t a judgment of you or your work: we take only a few partners. If you
 VectorBench`,
   };
 }
+
+/* Signed runs --------------------------------------------------------------- */
+
+// A drawing made by `vectorbench draw` comes with the record of its run
+// (scripts/verified.mjs) and GitHub's signature over the drawing and the
+// record (worker/attest.js checks it). With those, the model and the
+// reasoning setting are read from the record, not taken from the sender.
+
+/** The oldest record this reads. */
+export const RECORD_VERSION = 1;
+const HEX64 = /^[0-9a-f]{64}$/;
+const MAX_RECORD_CHARS = 20_000;
+const MAX_BUNDLE_CHARS = 100_000;
+
+/**
+ * Checks a signed drawing. `data` is the request: { model, prompt, svg,
+ * record (the record file's text), attestation (the Sigstore bundle) }.
+ * `verify({ bundle, digests })` checks the signature covers every digest and
+ * was made by our workflow, answering who signed (worker/attest.js);
+ * `digest(text)` is SHA-256 in hex. Throws SetupError naming what is wrong;
+ * answers { effort, proof } with what to store.
+ */
+export async function readSigned(data, { verify, digest }) {
+  const refuse = (message) => {
+    throw new SetupError('attestation', message);
+  };
+  if (typeof data.record !== 'string' || data.record.length > MAX_RECORD_CHARS) refuse('A signed drawing comes with the record of its run, as text.');
+  if (data.attestation == null || typeof data.attestation !== 'object' || JSON.stringify(data.attestation).length > MAX_BUNDLE_CHARS) refuse('A signed drawing comes with GitHub’s signature for it.');
+  let record;
+  try {
+    record = JSON.parse(data.record);
+  } catch {
+    refuse('The record of the run isn’t JSON.');
+  }
+  if (record?.vectorbench !== RECORD_VERSION) refuse('This record is from a version of vectorbench we don’t read. Draw with `npx vectorbench@latest draw`.');
+  const [svgDigest, recordDigest] = await Promise.all([digest(String(data.svg ?? '')), digest(data.record)]);
+  if (!HEX64.test(record.svgSha256 ?? '') || record.svgSha256 !== svgDigest) refuse('This isn’t the SVG the run made: it has been changed since it was signed.');
+  if (record.prompt !== data.prompt) refuse(`The run drew ${record.prompt}, not ${data.prompt}.`);
+  if (record.outcome !== 'drawn') refuse('The run didn’t end in a drawing.');
+  if (record.model?.id !== data.model) refuse(`The run asked ${record.model?.id}, not the model chosen here.`);
+  if (record.model.listed !== true) refuse('The run asked a model that version of vectorbench doesn’t list, so its record can’t vouch for which model it was. Draw with `npx vectorbench@latest draw`.');
+  if (record.route !== record.model.via) refuse('The run didn’t go to the provider’s API.');
+
+  let signer;
+  try {
+    signer = await verify({ bundle: data.attestation, digests: [svgDigest, recordDigest] });
+  } catch (error) {
+    if (error?.name === 'AttestError') refuse(error.message);
+    throw error;
+  }
+  // The record names its own run; the certificate names the run that signed. They are the same run.
+  if (record.github?.repository && signer.repository && record.github.repository !== signer.repository) refuse('The record and the signature name different repositories.');
+  return {
+    effort: String(record.model.effort ?? ''),
+    proof: {
+      signer: signer.workflow,
+      commit: signer.commit,
+      repository: signer.repository,
+      run: signer.run,
+      signedAt: signer.signedAt ?? null,
+      package: record.package ?? null,
+      apiModel: record.model.apiModel,
+      via: record.model.via,
+      servedModel: record.servedModel ?? null,
+      responseIds: Array.isArray(record.responseIds) ? record.responseIds.slice(0, 200).map(String) : [],
+      askedAt: record.askedAt ?? null,
+      recordSha256: recordDigest,
+    },
+  };
+}

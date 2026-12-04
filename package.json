@@ -1,6 +1,6 @@
 {
   "name": "vectorbench",
-  "version": "3.0.3",
+  "version": "3.1.0",
   "description": "Draw VectorBench's SVG prompts with your own model, in the same sandbox as the benchmark at vectorbench.ai",
   "homepage": "https://vectorbench.ai",
   "repository": {
@@ -26,6 +26,7 @@
     "bin/",
     "bench.config.mjs",
     "scripts/partner.mjs",
+    "scripts/verified.mjs",
     "scripts/harness.mjs",
     "scripts/doctor.mjs",
     "scripts/zip.mjs",
@@ -72,6 +73,10 @@
     "@cloudflare/puppeteer": "2.0.1",
     "@fontsource-variable/archivo": "^5.3.0",
     "@resvg/resvg-wasm": "^2.6.2",
+    "@sigstore/bundle": "5.0.1",
+    "@sigstore/core": "4.0.2",
+    "@sigstore/protobuf-specs": "0.5.2",
+    "@sigstore/verify": "4.1.4",
     "esbuild": "^0.28.2",
     "postal-mime": "^4.2.1",
     "wrangler": "4.161.0"

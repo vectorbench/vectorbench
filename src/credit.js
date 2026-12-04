@@ -40,11 +40,25 @@ export function creditLink(credit) {
   return who;
 }
 
-/** Fills `target` with "Submitted by <handle>", or hides it when there is no credit. */
-export function showCredit(target, credit) {
+/**
+ * Fills `target` with "Submitted by <handle>", or hides it when there is no
+ * credit. `signed` is the address of the run on GitHub that made and signed
+ * the drawing, when it has one: the model named is the one that run asked.
+ */
+export function showCredit(target, credit, signed = null) {
   target.replaceChildren();
   target.hidden = !credit;
   if (credit) target.append('Submitted by ', creditLink(credit));
   // Someone credited in two places, such as X and Discord.
   if (credit?.also) target.append(' and ', creditLink(credit.also));
+  if (credit && typeof signed === 'string' && signed.startsWith('https://github.com/')) {
+    const run = document.createElement('a');
+    run.className = 'credit-signed';
+    run.href = signed;
+    run.target = '_blank';
+    run.rel = 'noopener nofollow';
+    run.textContent = 'Signed run';
+    run.title = 'Made on GitHub by VectorBench’s own workflow, which signed the drawing with the model and reasoning setting it asked for.';
+    target.append(' · ', run);
+  }
 }

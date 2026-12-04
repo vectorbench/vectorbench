@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { prompts } from '../bench.config.mjs';
 
 const PARTNER = fileURLToPath(new URL('../scripts/partner.mjs', import.meta.url));
-const partner = (args, env = {}) => spawnSync(process.execPath, [PARTNER, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
+// --local: these are the runs on this machine. The signed runs on GitHub are in test/verified.test.mjs.
+const partner = (args, env = {}) => spawnSync(process.execPath, [PARTNER, ...(args.length ? ['--local'] : []), ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
 
 test('a listed model is asked every prompt, on the key of its own API', () => {
   const run = partner(['--model', 'gpt-6.2-astra', '--dry-run'], { OPENAI_API_KEY: 'x' });

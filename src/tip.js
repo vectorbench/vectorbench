@@ -1,16 +1,18 @@
-// A short note on an element with `data-tip`, such as "Pre-release model" on
-// a model's name: shown while the pointer is over it or it has focus, and
+// A short note on an element with `data-tip`, such as the one on a stealth
+// model's code name: shown while the pointer is over it or it has focus, and
 // toggled by a tap. One floating box serves the whole page, so a name cut
 // short with overflow: hidden can still show its note in full.
 
-export const PRERELEASE = 'Pre-release model';
+// A model that isn't out yet goes up as a stealth model: under a code name we
+// give it, such as "Cherry", with no maker named (models.prerelease).
+export const PRERELEASE = 'A code name for a model that isn’t out yet';
 
-/** The line under a pre-release model's name: it is a test model, and who made it. */
-export function prereleaseNote(provider) {
-  return provider ? `Test model from ${provider}` : 'Test model';
+/** The line under a stealth model's code name. */
+export function prereleaseNote() {
+  return 'Stealth test model';
 }
 
-/** Marks `node` (a model's name) when the model isn't released yet, or clears the mark. */
+/** Marks `node` (a model's name) when it is a stealth model's code name, or clears the mark. */
 export function markPrerelease(node, prerelease) {
   const focusable = node.tagName === 'A' || node.tagName === 'BUTTON';
   if (prerelease) {

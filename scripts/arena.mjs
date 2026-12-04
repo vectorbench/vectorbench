@@ -68,7 +68,8 @@
 //   `post` is the X post the drawing came from; it also sets the credit.
 //   `creditAlso` is a second credit, shown after the first ({ platform, handle, userId }).
 //   `maxKB` lets one drawing in over the 200 KB limit, when the owner has decided to.
-//   `prerelease` marks a model that isn't released yet: its name carries a "Pre-release model" note.
+//   `prerelease` marks a stealth model: one that isn't out yet, listed under a code name we give it
+//   (e.g. "Cherry", provider null) and marked "Stealth test model".
 //   `effort` is the reasoning setting the drawing was made at; leave it out if it isn't known.
 
 import { execFileSync } from 'node:child_process';
@@ -526,7 +527,7 @@ const commands = {
 
     if (action === 'pending') {
       const rows = query(
-        `SELECT e.id, e.prompt_id, e.model_id, e.setup_id, e.partner_id, e.created_at, p.credit_platform, p.credit_handle, s.params, s.effort
+        `SELECT e.id, e.prompt_id, e.model_id, e.setup_id, e.partner_id, e.created_at, e.proof, p.credit_platform, p.credit_handle, s.params, s.effort
          FROM entries e LEFT JOIN partners p ON p.id = e.partner_id LEFT JOIN partner_setups s ON s.id = e.setup_id
          WHERE e.partner_id IS NOT NULL AND e.status = 'pending' ORDER BY e.setup_id, e.prompt_id`,
       );
@@ -536,7 +537,16 @@ const commands = {
       for (const [setup, list] of bySetup) {
         const f = list[0];
         say(`── setup ${setup ?? '(none)'}  ${list.length} waiting  ${f.credit_handle ? credit(f) : 'no partner'}  ${madeWith(f.params)}${line(f.model_id ?? '?')}, effort ${line(f.effort ?? '?')}`);
-        for (const r of list) say(`  ${r.id}  ${pad(line(r.prompt_id), 20)} ${when(r.created_at)}`);
+        // Signed: made on GitHub by our workflow, which the site checked when it was sent. The model is not the sender's word.
+        const runOf = (r) => {
+          try {
+            return JSON.parse(r.proof).run;
+          } catch {
+            return null;
+          }
+        };
+        for (const r of list) say(`  ${r.id}  ${pad(line(r.prompt_id), 20)} ${when(r.created_at)}${r.proof ? `  signed  ${line(runOf(r) ?? '')}` : ''}`);
+        if (list.some((r) => !r.proof)) say(`  ${list.every((r) => !r.proof) ? 'None' : 'Not all'} of these are signed: the model is the sender's word for it.`);
         say(`  \`show <id>\` saves a drawing's SVG to .cache/arena/<id>.svg to look at.`);
         if (setup) {
           say(`  then:   npm run arena -- partners live ${setup}${onThisDatabase}`);
@@ -821,7 +831,7 @@ const commands = {
     const fixtures = await import('./fixtures.mjs');
     const live = fixtures.entries().map((e) => ({ ...e, id: newId() }));
     const statements = [
-      `DELETE FROM votes; DELETE FROM matchups; DELETE FROM pair_counts; DELETE FROM ratings; DELETE FROM entries; DELETE FROM prompts; DELETE FROM models;`,
+      `DELETE FROM criteria_votes; DELETE FROM votes; DELETE FROM matchups; DELETE FROM pair_counts; DELETE FROM ratings; DELETE FROM entries; DELETE FROM prompts; DELETE FROM models;`,
       ...fixtures.models.map(modelUpsert),
       ...fixtures.prompts.map(promptUpsert),
       ...live.map((e) => entryInsert({ ...e, status: 'live' })),
@@ -839,8 +849,15 @@ const commands = {
         `INSERT INTO votes (matchup_id, prompt_id, left_entry, right_entry, left_model, right_model, outcome, voter_id, ip_hash, think_ms, created_at) VALUES ${rows.join(',')};`,
       );
     }
+    // Some of those votes come with judgments by criterion, for the leaderboard's second chart.
+    const { criteria } = await import('../bench.config.mjs');
+    const judged = fixtures.simulateCriteria(votes, criteria);
+    for (let i = 0; i < judged.length; i += 200) {
+      const rows = judged.slice(i, i + 200).map((j) => `(${q(`seed-${j.vote}`)}, ${q(j.criterion)}, ${q(j.outcome)}, ${q(new Date(started + j.vote * 40_000).toISOString())})`);
+      statements.push(`INSERT INTO criteria_votes (matchup_id, criterion, outcome, created_at) VALUES ${rows.join(',')};`);
+    }
     run([...statements, ...RECOUNT]);
-    say(`Seeded ${fixtures.models.length} made-up models, ${live.length} drawings and ${votes.length} simulated votes.`);
+    say(`Seeded ${fixtures.models.length} made-up models, ${live.length} drawings, ${votes.length} simulated votes and ${judged.length} judgments by criterion.`);
   },
 };
 

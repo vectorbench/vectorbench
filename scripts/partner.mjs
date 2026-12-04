@@ -2,6 +2,12 @@
 // through the same harness, sandbox and budget as our own drawings, and
 // leaves a zip to send at https://vectorbench.ai/partners.
 //
+// Without --local the drawings are made on GitHub's runners, on the partner's
+// own API key, and GitHub signs each one with a record of what was asked
+// (scripts/verified.mjs): the site can then check the model and the reasoning
+// setting instead of taking the sender's word. With --local they are made on
+// this machine, as before, and nothing vouches for them but our review.
+//
 //   npx vectorbench@latest draw --model gpt-6.2-astra        no clone needed
 //   npm run partner -- --model gpt-6.2-astra                 the same, in a clone; a model in bench.config.mjs
 //   npm run partner -- --model gpt-6.2-astra --prompt chessboard    one prompt first, to see the cost
@@ -10,6 +16,12 @@
 //   --via <provider>   anthropic | openai | gemini | xai | openrouter: whose API answers
 //   --api-model <id>   the model's id at that API (default: the --model id)
 //   --effort <level>   its highest reasoning setting, up to max
+//   --local            draw on this machine, unsigned: the only way to use a Claude, ChatGPT
+//                      or Grok plan instead of an API key. The options below it are for --local.
+//   --yes              (signed runs) don't ask before making the repository and storing the key
+//   --repo <o/name>    (signed runs) the public repository of yours to run in (default <you>/vectorbench-runs)
+//   --keep-secret      (signed runs) leave the key stored as the repository's secret afterwards
+//   --collect <run>    (signed runs) fetch the drawings of a run that was left to finish
 //   --codex            an OpenAI model through the Codex CLI on your ChatGPT plan; the default
 //                      when OPENAI_API_KEY isn't set and Codex is installed
 //   --grok-build       an xAI model through Grok Build on your Grok plan; the default
@@ -27,16 +39,16 @@
 // picks up where a stopped run left off: the first answer stands.
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { models as lineup, prompts, upcomingModels } from '../bench.config.mjs';
 import { KEYS } from '../harness/adapters/index.mjs';
 import { HARNESS } from '../harness/request.mjs';
 import { IMAGE } from '../harness/sandbox.mjs';
 import { INSTALLED, PROVIDERS, ROOT, check, findChrome, loadEnv, works } from './doctor.mjs';
+import { collect, runVerified } from './verified.mjs';
 import { zipFolder } from './zip.mjs';
 
-const SITE = 'https://vectorbench.ai';
 // How this was called, for the examples it prints: bin/vectorbench.mjs says `vectorbench draw`.
 const COMMAND = process.env.VB_COMMAND || 'npm run partner --';
 
@@ -48,14 +60,23 @@ const OPTIONS = `  --model <id>       the model to draw with (the only one that 
   --api-model <id>   for a model we don't list: its id at that API, if it differs from --model
   --effort <level>   for a model we don't list: its highest reasoning setting, up to max
   --name <name>      for a model we don't list: what to call it
+  --dry-run          show what would be asked and what is missing, and ask nothing
+  --out <dir>        where to write
+
+The drawings are made on GitHub, on your API key, and signed, so the site can check the model and reasoning setting:
+  --yes              don't ask before making the repository and storing the key as its secret
+  --repo <o/name>    the public repository of yours to run in (default <you>/vectorbench-runs)
+  --keep-secret      leave the key stored as the repository's secret afterwards
+  --collect <run>    fetch the drawings of a run you left to finish
+
+  --local            draw on this machine instead, unsigned (the only way to use a plan rather than an API key):
   --codex            an OpenAI model through the Codex CLI, on your ChatGPT plan (the default when OPENAI_API_KEY isn't set)
   --grok-build       an xAI model through Grok Build, on your Grok plan (the default when XAI_API_KEY isn't set)
   --api              a Claude model on ANTHROPIC_API_KEY, instead of Claude Code on your Claude plan
-  --dry-run          show what would be asked and what is missing, and ask nothing
-  --out <dir>        where to write
   --concurrency <n>  drawings at once (default 3)`;
-const VALUED = ['model', 'prompt', 'via', 'api-model', 'effort', 'name', 'out', 'concurrency'];
-const FLAGS = ['codex', 'grok-build', 'api', 'dry-run', 'help'];
+const VALUED = ['model', 'prompt', 'via', 'api-model', 'effort', 'name', 'out', 'concurrency', 'repo', 'collect'];
+const FLAGS = ['codex', 'grok-build', 'api', 'dry-run', 'help', 'local', 'yes', 'keep-secret'];
+const LOCAL_ONLY = ['codex', 'grok-build', 'api', 'concurrency'];
 
 // --name=value is the same as --name value.
 const args = process.argv.slice(2).flatMap((arg) => (/^--[a-z-]+=/.test(arg) ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg]));
@@ -82,6 +103,22 @@ for (let i = 0; i < args.length; i++) {
 }
 if (option('concurrency') && !/^[1-9]\d*$/.test(option('concurrency'))) stop('--concurrency takes a whole number, 1 or more.');
 
+const { version: VERSION } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+const SITE = 'https://vectorbench.ai';
+
+// A run that was left to finish: its drawings, once it has.
+if (option('collect')) {
+  if (!/^\d+$/.test(option('collect'))) stop('--collect takes the run\'s number, from its address on GitHub.');
+  const login = spawnSync(process.env.GH_BIN || 'gh', ['api', 'user', '--jq', '.login'], { encoding: 'utf8' }).stdout?.trim();
+  if (!option('repo') && !login) stop('Sign in to GitHub first (`gh auth login`), or name the repository with --repo <owner/name>.');
+  try {
+    collect({ repo: option('repo') ?? `${login}/vectorbench-runs`, runId: option('collect'), out: option('out') && resolve(option('out')), command: COMMAND, site: SITE, modelId: option('model') });
+  } catch (error) {
+    stop(error.message);
+  }
+  process.exit(0);
+}
+
 /* The model ---------------------------------------------------------------- */
 
 const id = option('model');
@@ -106,6 +143,26 @@ for (const p of wantedPrompts) if (!prompts.some((x) => x.id === p)) stop(`There
 /* What it runs on ---------------------------------------------------------- */
 
 const keyName = KEYS[model.via];
+const shown = (path) => relative(process.cwd(), path) || '.';
+
+// Signed, on GitHub, unless told to stay here.
+if (!flag('local')) {
+  const stray = LOCAL_ONLY.filter((name) => flag(name));
+  if (stray.length) stop(`--${stray[0]} is for a run on this machine: add --local. Without it the drawings are made on GitHub, on your API key, and signed.`);
+  await runVerified({
+    model,
+    extra,
+    prompts: wantedPrompts,
+    keyName,
+    out: resolve(option('out') ?? join('vectorbench-drawings', model.id)),
+    version: VERSION,
+    command: COMMAND,
+    flags: { dryRun, yes: flag('yes'), keepSecret: flag('keep-secret'), repo: option('repo') },
+    stop,
+    site: SITE,
+  });
+  process.exit(0);
+}
 // An OpenAI model with no API key goes to the ChatGPT plan when the Codex CLI is here, without being told to.
 const codexBin = process.env.CODEX_BIN || 'codex';
 const codex = model.via === 'openai' && (flag('codex') || (!process.env[keyName] && works(codexBin, ['--version'])));
@@ -123,7 +180,6 @@ if (missing.length) {
 
 // From a clone the drawings stay in it; run with npx, they land where the command was typed.
 const OUT = resolve(option('out') ?? (INSTALLED ? join('vectorbench-drawings', model.id) : join(ROOT, 'harness', 'trial-partner', model.id)));
-const shown = (path) => relative(process.cwd(), path) || '.';
 console.log(`${model.name} (${model.model}, effort ${model.effort}) on ${route === 'API' ? `${model.via}'s API, billed to your ${keyName}` : `${route}, on your plan`}: ${wantedPrompts.length} prompt${wantedPrompts.length === 1 ? '' : 's'}, into ${shown(OUT)}/.`);
 
 if (!dryRun && !works('docker', ['image', 'inspect', IMAGE])) {
@@ -168,4 +224,5 @@ writeFileSync(ZIP, zipFolder(OUT, 'drawings'));
 console.log(`
 Look them over: ${shown(join(OUT, 'index.html'))}
 Send them:      ${SITE}/partners, sign in, choose the model, and drop in ${shown(ZIP)}
+Unsigned:       made on this machine, so the site has only your word for the model. Without --local, GitHub draws and signs them.
 Made with:      VectorBench harness ${HARNESS.version} (sandbox ${IMAGE}), ${route === 'API' ? `${model.via} API` : route}, effort ${model.effort}`);

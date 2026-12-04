@@ -15,10 +15,13 @@ const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 
 const HELP = `vectorbench ${version}: draw VectorBench's prompts with your own model (https://vectorbench.ai)
 
-  vectorbench draw --model <id>     draw every prompt with one model and zip the drawings to send
-                                    (--prompt <id> for one first; \`vectorbench draw --help\` lists the options)
+  vectorbench draw --model <id>     draw every prompt with one model, on GitHub and on your API key, signed so
+                                    the site can check the model; leaves a zip to send
+                                    (--prompt <id> for one first; --local to draw on this machine, unsigned,
+                                    on a plan or a key; \`vectorbench draw --help\` lists the options)
   vectorbench doctor                check this machine has what a drawing run needs
   vectorbench prompts               list the prompts
+  vectorbench criteria              list what voters can judge a pair of drawings on, besides the vote
   vectorbench dev                   run the site locally with made-up data (in a clone of the repository)
 
 Drawings go to https://vectorbench.ai/partners.`;
@@ -43,6 +46,12 @@ switch (command) {
     const { prompts } = await import(pathToFileURL(join(ROOT, 'bench.config.mjs')).href);
     const width = Math.max(...prompts.map((p) => p.id.length));
     for (const { id, text } of prompts) console.log(`${id.padEnd(width)}  ${text}`);
+    break;
+  }
+  case 'criteria': {
+    const { criteria } = await import(pathToFileURL(join(ROOT, 'bench.config.mjs')).href);
+    const width = Math.max(...criteria.map((c) => c.id.length));
+    for (const { id, name, hint, when } of criteria) console.log(`${id.padEnd(width)}  ${name}. ${hint}${when === 'animated' ? ' (Asked only when a drawing is animated.)' : ''}`);
     break;
   }
   case 'dev':

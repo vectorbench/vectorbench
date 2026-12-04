@@ -185,7 +185,7 @@ test('a matchup is two models’ drawings of one prompt, with no names, and give
   const dealt = await browser.deal();
   assert.equal(dealt.status, 200);
   const { matchup } = dealt.data;
-  assert.deepEqual(Object.keys(matchup).sort(), ['id', 'left', 'prompt', 'right']);
+  assert.deepEqual(Object.keys(matchup).sort(), ['criteria', 'id', 'left', 'prompt', 'right']);
 
   const row = one(`SELECT * FROM matchups WHERE id = ?`, matchup.id);
   assert.equal(matchup.left, `/api/entries/${row.left_entry}.svg`);
@@ -462,7 +462,7 @@ test('one pool: a partner’s drawing meets ours, and its votes count toward the
     const answer = await browser.send(id, 'left');
     assert.equal(answer.status, 200);
     // The reveal names the model and credits the partner; it says nothing of a track or an agent.
-    assert.deepEqual(Object.keys(answer.data).sort(), ['board', 'left', 'outcome', 'right']);
+    assert.deepEqual(Object.keys(answer.data).sort(), ['board', 'criteria', 'left', 'outcome', 'right']);
     for (const side of [answer.data.left, answer.data.right]) assert.ok(!('harness' in side) && !('track' in side));
     assert.deepEqual([answer.data.left.model.id, answer.data.right.model.id].sort(), ['alpha', 'beta']);
   }
@@ -804,7 +804,7 @@ test('a blocked voter, address or network is answered as usual but its votes are
     assert.equal(answer.status, 200, kind);
     assert.equal(answer.data.outcome, 'right', kind);
     assert.ok(answer.data.left.model.id && answer.data.right.model.id, kind);
-    assert.deepEqual(Object.keys(answer.data).sort(), ['board', 'left', 'outcome', 'right'], kind);
+    assert.deepEqual(Object.keys(answer.data).sort(), ['board', 'criteria', 'left', 'outcome', 'right'], kind);
     assert.equal(answer.data.board.votes, 1, kind);
 
     const stored = one(`SELECT * FROM votes WHERE matchup_id = ?`, matchup.id);
@@ -1270,4 +1270,65 @@ test('migration 0009 labels the drawings that were already there', async () => {
   for (const file of files.filter((f) => f >= '0009')) db.exec(readFileSync(new URL(file, folder), 'utf8'));
   const efforts = Object.fromEntries(db.prepare(`SELECT id, effort FROM entries`).all().map((row) => [row.id, row.effort]));
   assert.deepEqual(efforts, { opus: 'max', carbon: 'high', pasted: null, launched: 'high', unset: null, odd: null });
+});
+
+test('after a vote, the pair can be judged by criterion, by the browser that voted', async () => {
+  const { call, visitor, one, DB } = await arena({ prompts: ['fox'], models: ['alpha', 'beta'], vars: { LEADERBOARD_OPEN: '1' } });
+  const browser = visitor();
+  const dealt = await browser.deal();
+  const id = dealt.data.matchup.id;
+  const judge = (picks, cookie = browser.cookie) => call('/api/criteria', { method: 'POST', cookie, body: { matchup: id, picks } });
+
+  // Not before the vote.
+  assert.equal((await judge({ detail: 'left' })).data.code, 'no_vote');
+
+  // The pair says what it can be judged on before the vote: neither SVG moves, so not motion.
+  assert.deepEqual(dealt.data.matchup.criteria, ['request', 'accuracy', 'composition', 'colour', 'light', 'detail', 'finish']);
+  browser.look(id);
+  // Judgments made before voting go in with the vote; one that makes no sense is dropped, the vote stands.
+  const voted = (await call('/api/votes', { method: 'POST', cookie: browser.cookie, body: { matchup: id, outcome: 'left', picks: { finish: 'right', motion: 'left', detail: 'nope' } } }));
+  assert.equal(voted.status, 200);
+  assert.deepEqual(DB.sqlite.prepare(`SELECT criterion, outcome FROM criteria_votes`).all().map((r) => ({ ...r })), [{ criterion: 'finish', outcome: 'right' }]);
+  assert.equal((await judge({ finish: null })).status, 200);
+  assert.deepEqual(voted.data.criteria, ['request', 'accuracy', 'composition', 'colour', 'light', 'detail', 'finish']);
+
+  assert.deepEqual((await judge({ detail: 'left', colour: 'tie' })).data, { saved: 2 });
+  // Sending one again changes it; null takes it back.
+  assert.equal((await judge({ detail: 'right', colour: null })).status, 200);
+  assert.deepEqual(DB.sqlite.prepare(`SELECT criterion, outcome FROM criteria_votes`).all().map((r) => ({ ...r })), [{ criterion: 'detail', outcome: 'right' }]);
+
+  assert.equal((await judge({ motion: 'left' })).status, 400);
+  assert.equal((await judge({ sparkle: 'left' })).status, 400);
+  assert.equal((await judge({ detail: 'both_bad' })).status, 400);
+  assert.equal((await judge({})).status, 400);
+  assert.equal((await judge({ detail: 'left' }, '')).status, 403);
+  assert.equal((await judge({ detail: 'left' }, `vb_voter=${'0'.repeat(32)}`)).status, 403);
+
+  // The chart: the loser of the vote can still win a criterion.
+  const chart = (await call('/api/criteria')).data;
+  assert.equal(chart.judgments, 1);
+  assert.equal(chart.criteria.length, 8);
+  const stored = one(`SELECT left_model, right_model FROM votes`);
+  const by = Object.fromEntries(chart.models.map((m) => [m.id, m.criteria.detail]));
+  assert.deepEqual(by[stored.right_model], { judgments: 1, wins: 1, losses: 0, ties: 0 });
+  assert.deepEqual(by[stored.left_model], { judgments: 1, wins: 0, losses: 1, ties: 0 });
+
+  // A voided vote takes its judgments with it.
+  DB.sqlite.prepare(`UPDATE votes SET counted = 0`).run();
+  assert.equal((await call('/api/criteria')).data.judgments, 0);
+
+  // And the pair closes after a while.
+  DB.sqlite.prepare(`UPDATE votes SET created_at = ?`).run(new Date(Date.now() - 31 * 60 * 1000).toISOString());
+  assert.equal((await judge({ detail: 'left' })).status, 410);
+});
+
+test('motion is judged when one of the pair moves, and the criteria chart is closed while the leaderboard is', async () => {
+  const { call, visitor, DB } = await arena({ prompts: ['fox'], models: ['alpha', 'beta'] });
+  DB.sqlite.prepare(`UPDATE entries SET svg = ? WHERE id = 'fox-alpha'`).run('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"><animate attributeName="x" values="0;1;0" dur="1s" repeatCount="indefinite"/></rect></svg>');
+  const browser = visitor();
+  const voted = await browser.vote('tie');
+  assert.ok(voted.data.criteria.includes('motion'));
+  const id = DB.sqlite.prepare(`SELECT matchup_id FROM votes`).get().matchup_id;
+  assert.equal((await call('/api/criteria', { method: 'POST', cookie: browser.cookie, body: { matchup: id, picks: { motion: 'left' } } })).status, 200);
+  assert.equal((await call('/api/criteria')).data.locked, true);
 });

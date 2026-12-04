@@ -4,7 +4,7 @@
 import { BOOTSTRAP_ROUNDS, MIN_VOTES_TO_RANK, SCALE } from '../worker/rating.js';
 import { faq, partnerPrompt, partnerRules } from './content.mjs';
 import { activeSponsors, foundingLeft, paidSponsors } from './sponsors.mjs';
-import { firstInstruction, instruction, prompts, secondInstruction } from '../bench.config.mjs';
+import { criteria, firstInstruction, instruction, prompts, secondInstruction } from '../bench.config.mjs';
 import { firstRequest as firstToolsRequest, limits as toolLimits, request as toolsRequest, secondRequest as secondToolsRequest } from '../harness/request.mjs';
 
 const html = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -46,6 +46,27 @@ const identity = (side) => `
           </label>
           <button class="quiet-button identity-share" type="button" data-share="${side}">Share</button>
         </div>`;
+
+// One criterion the pair can be judged on, besides the vote: A, B or even.
+// Optional, and open before the vote as well as after (src/arena.js).
+const judgePick = (id, value, label) =>
+  `<label><input type="radio" name="judge-${id}" value="${value}" disabled><span class="mark">${label}</span></label>`;
+
+const judgeRow = (c) => `
+            <div class="judge-row" role="radiogroup" aria-labelledby="judge-${c.id}" aria-describedby="judge-${c.id}-hint" data-criterion="${c.id}"${c.when ? ` data-when="${c.when}" hidden` : ''}>
+              <p class="judge-what"><span class="judge-name" id="judge-${c.id}">${html(c.name)}</span><span class="judge-hint" id="judge-${c.id}-hint">${html(c.hint)}</span></p>
+              <span class="choices judge-picks">${judgePick(c.id, 'left', 'A')}${judgePick(c.id, 'tie', 'Even')}${judgePick(c.id, 'right', 'B')}</span>
+            </div>`;
+
+const judge = () => `
+        <section class="judge" id="judge" aria-labelledby="judge-title">
+          <header class="judge-head">
+            <h2 class="judge-title" id="judge-title">Which is better at each?</h2>
+            <p class="judge-note" id="judge-note">Optional. Pick any you have a view on, before or after you vote.</p>
+          </header>
+          <div class="judge-rows">${criteria.map(judgeRow).join('')}
+          </div>
+        </section>`;
 
 /**
  * The standings table: the leaderboard page's and the home page's. Rows are
@@ -122,6 +143,7 @@ export const bodies = {
           <button class="cta next" type="button" id="next">Next matchup ${key('Space')}</button>
           <p class="effort-note">${effortNote}</p>
         </div>
+${judge()}
       </div>
 
       <div class="check" id="check" hidden></div>
@@ -144,6 +166,11 @@ export const bodies = {
         <p class="page-lede" id="board-summary">Counting votes.</p>
       </header>
 
+      <div class="choices views" id="views" role="radiogroup" aria-label="What the chart shows" hidden>
+        <label><input type="radio" name="view" value="rating" checked><span class="mark">Overall rating</span></label>
+        <label><input type="radio" name="view" value="criteria"><span class="mark">By criterion</span></label>
+      </div>
+
       <figure class="leads" id="leads" hidden>
         <figcaption class="leads-head">
           <h2 class="leads-title" id="leads-title"></h2>
@@ -154,6 +181,22 @@ export const bodies = {
         <p class="leads-key"><span><span class="key-dot" aria-hidden="true"></span>Rating</span><span><span class="key-beam" aria-hidden="true"></span>95% interval</span><span><span class="key-average" aria-hidden="true"></span>An average model</span></p>
         <p class="leads-hint">Bracketed models overlap, so they share a rank. Hover over, tap or tab to a model to see how often voters would prefer it over each of the others.</p>
         <div class="leads-tip" id="leads-tip" hidden></div>
+      </figure>
+
+      <figure class="crit" id="crit" hidden>
+        <figcaption class="leads-head">
+          <h2 class="leads-title">Win rate by criterion</h2>
+          <p class="leads-sub" id="crit-sub"></p>
+        </figcaption>
+        <div class="crit-legend" id="crit-legend" role="group" aria-label="Models shown"></div>
+        <div class="crit-plot" id="crit-plot"></div>
+        <div class="crit-scroll"><table class="crit-table" id="crit-table"></table></div>
+        <div class="crit-empty" id="crit-empty" hidden>
+          <p class="lock-title">Not enough judgments to draw this yet</p>
+          <p class="lock-count">Under each pair in the Battle Room you can say which SVG is better at each of ${criteria.length} things, such as ${series(criteria.slice(0, 3).map((c) => c.name.toLowerCase()))}. It’s optional, and it’s what this chart is drawn from.</p>
+          <p class="lock-count" id="crit-empty-count"></p>
+          <a class="cta" href="/arena">Vote now</a>
+        </div>
       </figure>
 
 ${standingsTable()}
@@ -280,7 +323,7 @@ ${standingsTable()}
         <h2 id="rules">The rules</h2>
         <ol class="partners-rules">${partnerRules.map((rule) => `\n          <li>${html(rule)}</li>`).join('')}
         </ol>
-        <p>The instructions above already tell your agent all of this. Your SVGs go live once we’ve looked through them; you don’t have to send all ${prompts.length} first. A model that isn’t out yet is welcome if you have early access: its name carries a “Pre-release model” note.</p>
+        <p>The instructions above already tell your agent all of this. Your SVGs go live once we’ve looked through them; you don’t have to send all ${prompts.length} first. A model that isn’t out yet is welcome if you have early access: it goes up as a stealth model, under a code name we give it, with no maker named.</p>
       </section>
 
       <section class="partners-part" aria-labelledby="credit">
@@ -331,6 +374,13 @@ done`)}</pre>
       <p>The scale is centered on 1000. A gap of ${SCALE} points means the stronger model is preferred ten times out of eleven; a gap of 100 means about 64% of the time. “Both good” and “both bad” each count as half a win for either side.</p>
       <p>When the SVGs themselves are replaced, the ratings start again from the votes on the new ones, once those reach 1,000 with at least 100 for every model. Until then the older votes still count, and they stay on record either way.</p>
 
+      <h2 id="criteria">Judging by criterion</h2>
+      <p>Under each pair you can also say which SVG is better at one thing at a time, or that they’re even. It’s optional, you can do it before or after you vote, and it never changes your vote or the ratings. The leaderboard’s second chart is drawn from these answers alone: for each model, how often its SVG was called the better one on each criterion, an even call counting as half. A model is placed on a criterion once it has 20 judgments there.</p>
+      <ul>
+${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hint)}${c.when === 'animated' ? ' Asked only when at least one of the two SVGs moves.' : ''}</li>`).join('\n')}
+      </ul>
+      <p>They follow what the request tells every model wins votes, split where the sandbox gives a model a separate way to get it right: real measurements and 3D modelling for accuracy, generated repetition for detail, computed shading and perceptual colour, a close-up check for a clean finish, and a look at several moments of an animation for motion.</p>
+
       <h2>The interval and the rank</h2>
       <p>Each rating comes with a 95% interval, drawn as a beam on the leaderboard. We get it by refitting the ratings on ${BOOTSTRAP_ROUNDS.toLocaleString('en-US')} resampled copies of the votes and seeing how far each rating moves. A short beam means the votes agree; a long one means we need more of them.</p>
       <p>A model’s rank is one more than the number of models that are confidently better than it, meaning their whole interval sits above its own. Two models whose beams overlap share a rank until the votes separate them. A model needs ${MIN_VOTES_TO_RANK} votes before it’s ranked at all.</p>
@@ -368,7 +418,7 @@ done`)}</pre>
       <ul>${partnerRules.map((rule) => `\n        <li>${html(rule)}</li>`).join('')}
       </ul>
       <p>Each SVG is sent with its model. Before it joins the Battle Room we check that it answers the prompt it was entered for, that it’s consistent with what the named model produces, and that it’s the model’s unedited output. SVGs with scripts or anything loaded from outside the file are refused automatically, and so is anything over 200 KB unless we’ve looked at it and let it in by hand. A partner’s SVGs go live once we’ve looked through them, without waiting for the model’s whole set.</p>
-      <p>A partner with early access can send SVGs from a model that isn’t out yet. They’re checked and voted on like any other, and count toward the same ranking, and the model’s name carries a “Pre-release model” note wherever it’s shown.</p>
+      <p>A partner with early access can send SVGs from a model that isn’t out yet. They’re checked and voted on like any other, and count toward the same ranking. The model goes up as a stealth model: under a code name we give it, such as Cherry, marked “Stealth test model”, with no maker named.</p>
       <p>If a problem turns up later, we take the SVG out. The votes it had already received stay in the record.</p>
 
       <h3>SVGs from X posts</h3>
@@ -386,7 +436,7 @@ done`)}</pre>
         <li>There are only ${prompts.length} prompts, chosen by us, and they lean toward the subjects we found fun.</li>
         <li>The harness has changed several times, and not every model ran under the same version or on the same day. Partners’ SVGs come from agents and setups of their own.</li>
         <li>Models don’t run on equal terms: reasoning settings mean different things from maker to maker, and each subscription agent brings its own limits.</li>
-        <li>Voters are whoever visits, voting on taste with no rubric, and the votes are spread thin across many models and prompts.</li>
+        <li>Voters are whoever visits, voting on taste with no rubric (judging by criterion is optional and kept apart from the ratings), and the votes are spread thin across many models and prompts.</li>
         <li>Generating SVG with these tools is a narrow task. A rating here says little about a model’s work anywhere else.</li>
       </ul>
 
@@ -587,7 +637,7 @@ done`)}</pre>
       <p class="hint">Last updated ${site.policiesUpdated}.</p>
 
       <h2>When you vote</h2>
-      <p>We set one cookie, <code>vb_voter</code>, holding a random ID that lasts a year. It’s how a vote is counted once and how we avoid dealing you the same pair twice. With each vote we store that ID, the pair you saw, your answer and how long you took. Votes are the benchmark, so they’re kept for as long as the leaderboard is.</p>
+      <p>We set one cookie, <code>vb_voter</code>, holding a random ID that lasts a year. It’s how a vote is counted once and how we avoid dealing you the same pair twice. With each vote we store that ID, the pair you saw, your answer, how long you took, and which SVG you called better on any single criteria you chose to judge. Votes are the benchmark, so they’re kept for as long as the leaderboard is.</p>
       <p>We also store a scrambled form of your network address and of the network around it, and the number of the operator that network belongs to. None of these can be turned back into your address. We use them only to limit how fast one visitor can vote, and to find votes cast by scripts. The record of which pairs we dealt you is deleted after a day.</p>
       <p id="open-votes">We publish the votes as open data, once a month and a month behind, so anyone can check the ranking. A published vote says which two SVGs were shown, the answer, the day, and how long the voter took, rounded. It never includes the scrambled network details, and the random ID is replaced with a different one in every release, so the releases can’t be joined to follow one browser. <a href="/independence#open">What’s open</a></p>
       <p>If the bot check runs, a second cookie, <code>vb_pass</code>, records for a day that this browser passed it, so it isn’t checked again for every vote.</p>

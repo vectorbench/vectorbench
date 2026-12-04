@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { prompts } from '../bench.config.mjs';
+import { criteria, prompts } from '../bench.config.mjs';
 import { HARNESS } from '../harness/request.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -20,7 +20,7 @@ test('the package version starts with the harness version, so a new harness is a
 
 test('the package carries every file a drawing run loads, and no more than it lists', () => {
   // What `vectorbench draw` imports, straight or through the harness it starts.
-  const needed = ['bin/vectorbench.mjs', 'bench.config.mjs', 'scripts/partner.mjs', 'scripts/harness.mjs', 'scripts/doctor.mjs', 'scripts/zip.mjs', 'scripts/sheet.mjs', 'harness/loop.mjs', 'harness/sandbox.mjs', 'harness/adapters/index.mjs', 'harness/box/tools.py', 'harness/Dockerfile', 'worker/svg.js', 'src/model-apis.js'];
+  const needed = ['bin/vectorbench.mjs', 'bench.config.mjs', 'scripts/partner.mjs', 'scripts/verified.mjs', 'scripts/harness.mjs', 'scripts/doctor.mjs', 'scripts/zip.mjs', 'scripts/sheet.mjs', 'harness/loop.mjs', 'harness/sandbox.mjs', 'harness/adapters/index.mjs', 'harness/box/tools.py', 'harness/Dockerfile', 'worker/svg.js', 'src/model-apis.js'];
   const covered = (path) => pkg.files.some((entry) => (entry.endsWith('/') ? path.startsWith(entry) : entry.includes('*') ? new RegExp(`^${entry.replaceAll('.', '\\.').replaceAll('*', '[^/]*')}$`).test(path) : path === entry));
   for (const path of needed) {
     assert.ok(existsSync(`${ROOT}${path}`), `${path} exists`);
@@ -36,13 +36,14 @@ test('help, version and the prompt list', () => {
   assert.equal(cli(['--version']).stdout.trim(), pkg.version);
   const listed = cli(['prompts']).stdout.trim().split('\n');
   assert.deepEqual(listed.map((line) => line.split(/\s+/)[0]), prompts.map((p) => p.id));
+  assert.deepEqual(cli(['criteria']).stdout.trim().split('\n').map((line) => line.split(/\s+/)[0]), criteria.map((c) => c.id));
   const unknown = cli(['paint']);
   assert.equal(unknown.status, 1);
   assert.match(unknown.stderr, /There is no "paint" command/);
 });
 
 test('draw is the partner run, and its examples name the command it was called by', () => {
-  const run = cli(['draw', '--model', 'gpt-6.2-astra', '--prompt', prompts[0].id, '--dry-run'], { OPENAI_API_KEY: 'x' });
+  const run = cli(['draw', '--local', '--model', 'gpt-6.2-astra', '--prompt', prompts[0].id, '--dry-run'], { OPENAI_API_KEY: 'x' });
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /billed to your OPENAI_API_KEY/);
   assert.match(run.stdout, /1 runs to make/);
@@ -58,7 +59,7 @@ test('draw lists its options, and refuses one it does not have rather than dropp
   assert.match(typo.stderr, /There is no --promt option/);
   assert.match(cli(['draw', '--model', 'gpt-6.2-astra', '--out', '--dry-run']).stderr, /--out takes a value/);
   assert.match(cli(['draw', '--model', 'gpt-6.2-astra', '--concurrency', 'two', '--dry-run']).stderr, /whole number/);
-  const equals = cli(['draw', '--model=gpt-6.2-astra', `--prompt=${prompts[0].id}`, '--dry-run'], { OPENAI_API_KEY: 'x' });
+  const equals = cli(['draw', '--local', '--model=gpt-6.2-astra', `--prompt=${prompts[0].id}`, '--dry-run'], { OPENAI_API_KEY: 'x' });
   assert.equal(equals.status, 0, equals.stderr);
   assert.match(equals.stdout, /1 runs to make/);
 });

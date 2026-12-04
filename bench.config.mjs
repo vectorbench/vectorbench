@@ -253,3 +253,24 @@ export const models = [
 // InclusionAI (Ling 3.1 Flash, 29.6), MiniMax (M3.1 Flash, 29.1), StepFun
 // (Step 5 Preview, 28.5), Mistral (Large 4, 26.1). Amazon's Nova and
 // Microsoft's Phi models have no score on the index.
+
+// What a voter can judge a pair on, one at a time, after their vote is in
+// (the Battle Room's "Judge it by criterion"), and what the leaderboard's
+// criteria chart is drawn from. They follow "What wins votes" in the request
+// above, split where the sandbox gives a model a separate way to get it right:
+// measurements and 3D for accuracy, generated repetition for detail, computed
+// shading and perceptual colour for light and colour, `check` and `zoom` for
+// a clean finish, `frames` for motion.
+//
+// `id` is permanent (it is stored with each judgment). `when: 'animated'`
+// is only asked when at least one of the two SVGs moves.
+export const criteria = [
+  { id: 'request', name: 'Matches the request', short: 'Request', hint: 'Everything asked for is there and right: the subject, what it’s doing, and any number, words or arrangement.' },
+  { id: 'accuracy', name: 'True to the real thing', short: 'Accuracy', hint: 'Proportions, anatomy and mechanics are right, and the parts fit together as they really do.' },
+  { id: 'composition', name: 'Composition', short: 'Composition', hint: 'It fills the frame, reads at a glance, and the setting suits the subject.' },
+  { id: 'colour', name: 'Colour', short: 'Colour', hint: 'A deliberate palette that suits the subject.' },
+  { id: 'light', name: 'Light and depth', short: 'Light and depth', hint: 'Shading, shadows and highlights that make it look solid.' },
+  { id: 'detail', name: 'Detail', short: 'Detail', hint: 'Fine detail and texture that hold up when you enlarge it.' },
+  { id: 'finish', name: 'Clean finish', short: 'Finish', hint: 'Nothing broken: no stray shapes, gaps, bad overlaps or cut-off parts, and any lettering is readable.' },
+  { id: 'motion', name: 'Motion', short: 'Motion', hint: 'It moves smoothly, loops without a jump, and the movement suits the subject.', when: 'animated' },
+];

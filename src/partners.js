@@ -221,9 +221,17 @@ export async function mountPartners() {
     }
     const ids = new Map(mine.prompts.map((prompt) => [prompt.id, prompt]));
     const byPrompt = new Map();
+    // What `vectorbench draw` adds for each drawing made on GitHub: the record of its run, and GitHub's signature.
+    const proofs = new Map();
     for (const file of found) {
       const base = file.name.split('/').pop();
       if (base.startsWith('.') || file.name.startsWith('__MACOSX/')) continue; // what a Mac adds to a zip
+      const part = /(?:^|\/)(?:runs\/([^/]+)\.json|attestations\/([^/]+)\.sigstore\.json)$/.exec(file.name);
+      if (part) {
+        const id = (part[1] ?? part[2]).toLowerCase();
+        proofs.set(id, { ...proofs.get(id), [part[1] ? 'record' : 'bundle']: file });
+        continue;
+      }
       const svg = /^(?:\d+[-_])?(.+)\.svg$/i.exec(base);
       if (!svg) {
         if (!/\.(txt|log|json|jsonl|md|csv)$/i.test(base)) unmatched.push([file.name, 'not an .svg']);
@@ -235,8 +243,20 @@ export async function mountPartners() {
       else if (file.size > MAX_SVG_BYTES) unmatched.push([file.name, 'over 200 KB']);
       else byPrompt.set(prompt.id, { prompt, file, result: 'ready', message: '', final: false });
     }
+    for (const [id, row] of byPrompt) {
+      const proof = proofs.get(id);
+      if (proof?.record && proof.bundle) row.proof = proof;
+    }
     // In the order of the prompts.
     rows = mine.prompts.map((prompt) => byPrompt.get(prompt.id)).filter(Boolean);
+    // A signed run says which model it asked: choose it, so it needn't be picked by hand.
+    const first = rows.find((row) => row.proof);
+    if (first) {
+      try {
+        const asked = JSON.parse(await first.proof.record.text()).model?.id;
+        if ([...modelBox.options].some((option) => option.value === asked && !option.disabled)) modelBox.value = asked;
+      } catch {}
+    }
     $('upload-unmatched').hidden = !unmatched.length;
     $('upload-unmatched-list').replaceChildren(
       ...unmatched.map(([name, why]) => {
@@ -276,6 +296,7 @@ export async function mountPartners() {
         const what = el('div', 'upload-what');
         const files = el('p', 'upload-files');
         files.append(el('code', '', row.file.name.split('/').pop()));
+        if (row.proof) files.append(' ', el('span', 'upload-signed', 'Signed on GitHub'));
         what.append(files, el('p', 'upload-prompt', row.prompt.text));
         item.append(what, el('p', 'upload-result', RESULT_WORDS[row.result]));
         if (row.message) item.append(el('p', 'upload-message', row.message));
@@ -355,7 +376,9 @@ export async function mountPartners() {
       row.result = 'sending';
       drawRows();
       try {
-        await api('/api/partners/drawings', { ...about, prompt: row.prompt.id, svg: await row.file.text() });
+        // With its record and signature, the site reads the model and the reasoning setting from the run itself.
+        const proof = row.proof ? { record: await row.proof.record.text(), attestation: JSON.parse(await row.proof.bundle.text()) } : {};
+        await api('/api/partners/drawings', { ...about, ...proof, prompt: row.prompt.id, svg: await row.file.text() });
         Object.assign(row, { result: 'sent', message: 'Waiting for review.', final: true });
         sentNow += 1;
       } catch (problem) {

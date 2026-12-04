@@ -2,6 +2,8 @@
 // model drew each. States, kept on <main data-state>:
 //   loading -> ready -> sending -> revealed -> loading ...
 //   and empty / finished / failed when there is nothing to deal.
+// Under the answers, the pair can also be judged one criterion at a time
+// (A, B or even). That is optional and open before the vote as well as after.
 
 import { ApiError, api } from './api.js';
 import { earnPass } from './check.js';
@@ -50,6 +52,16 @@ export function mountArena() {
   const loupeName = document.getElementById('loupe-name');
   const loupeFlip = document.getElementById('loupe-flip');
 
+  const judge = document.getElementById('judge');
+  const judgeNote = document.getElementById('judge-note');
+  const judgeRows = [...judge.querySelectorAll('.judge-row')];
+  const judgeRadios = [...judge.querySelectorAll('input')];
+  const JUDGE_NOTE = judgeNote.textContent;
+  let picks = {}; // criterion -> 'left' | 'right' | 'tie', for the pair on screen
+  let stored = {}; // the picks the server has for it
+  let judged = null; // the matchup those belong to, once its vote is in
+  let saving = 0;
+
   const checkBox = document.getElementById('check');
   let matchup = null;
   let pass = null; // the bot check, while one is running
@@ -63,6 +75,8 @@ export function mountArena() {
     for (const button of votes) button.disabled = value !== 'ready';
     ballot.hidden = !['loading', 'ready', 'sending'].includes(value);
     after.hidden = value !== 'revealed';
+    judge.hidden = !['loading', 'ready', 'sending', 'revealed'].includes(value);
+    for (const radio of judgeRadios) radio.disabled = !['ready', 'revealed'].includes(value);
     if (['empty', 'finished', 'failed'].includes(value)) unfit();
   }
 
@@ -76,6 +90,71 @@ export function mountArena() {
       if (text) verdicts[side].querySelector('.verdict-text').textContent = text;
     }
   }
+
+  /* Judging by criterion --------------------------------------------------- */
+
+  /** A new pair: nothing picked, and only the criteria it can be judged on. */
+  function resetJudge(criteria = []) {
+    picks = {};
+    stored = {};
+    judged = null;
+    for (const radio of judgeRadios) radio.checked = false;
+    for (const row of judgeRows) {
+      delete row.dataset.pick;
+      row.hidden = !criteria.includes(row.dataset.criterion);
+    }
+    judgeNote.textContent = JUDGE_NOTE;
+  }
+
+  /** What has changed since the server last heard: a pick taken back goes as null. */
+  function unsaved() {
+    const changes = {};
+    for (const id of new Set([...Object.keys(picks), ...Object.keys(stored)])) {
+      if (picks[id] !== stored[id]) changes[id] = picks[id] ?? null;
+    }
+    return changes;
+  }
+
+  /** Sends the picks made or changed since the vote. Nothing is sent before it: they go in with the vote. */
+  async function saveJudge({ leaving = false } = {}) {
+    clearTimeout(saving);
+    const changes = unsaved();
+    if (!judged || !Object.keys(changes).length) return;
+    const body = JSON.stringify({ matchup: judged, picks: changes });
+    stored = { ...picks };
+    try {
+      const response = await fetch('/api/criteria', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true });
+      if (!leaving) judgeNote.textContent = response.ok ? 'Saved with your vote.' : 'That one didn’t save. Your vote is in.';
+    } catch {
+      if (!leaving) judgeNote.textContent = 'That one didn’t save. Your vote is in.';
+    }
+  }
+
+  let byPointer = false; // whether the pick under way is a click or tap, not a key
+  judge.addEventListener('pointerdown', () => (byPointer = true));
+  judge.addEventListener('keydown', () => (byPointer = false));
+  judge.addEventListener('click', (event) => {
+    const radio = event.target.closest?.('input');
+    if (!radio) return;
+    const row = radio.closest('.judge-row');
+    const id = row.dataset.criterion;
+    // Picking the same answer again takes it back.
+    if (picks[id] === radio.value) {
+      radio.checked = false;
+      delete picks[id];
+      delete row.dataset.pick;
+    } else {
+      picks[id] = radio.value;
+      row.dataset.pick = radio.value;
+    }
+    // After a click the arrow keys go back to voting; a keyboard pick keeps its place.
+    if (byPointer) radio.blur();
+    if (judged) {
+      clearTimeout(saving);
+      saving = setTimeout(saveJudge, 500);
+    }
+  });
+  addEventListener('pagehide', () => saveJudge({ leaving: true }));
 
   /* SVG code, once the models are shown --------------------------------- */
 
@@ -221,7 +300,7 @@ export function mountArena() {
   }
 
   async function sendVote(outcome) {
-    const ballot = { matchup: matchup.id, outcome };
+    const ballot = { matchup: matchup.id, outcome, ...(Object.keys(picks).length ? { picks: { ...picks } } : {}) };
     const checking = async (check) => {
       say('Checking you’re not a robot…');
       await check;
@@ -250,6 +329,8 @@ export function mountArena() {
 
   async function deal() {
     if (state() === 'sending') return;
+    saveJudge({ leaving: true });
+    resetJudge();
     setState('loading');
     mark(null);
     names = null;
@@ -283,6 +364,7 @@ export function mountArena() {
     }
 
     prompt.textContent = matchup.prompt;
+    resetJudge(matchup.criteria);
     fit();
     setState('ready');
   }
@@ -319,7 +401,14 @@ export function mountArena() {
     setState('sending');
     mark(outcome);
     try {
-      reveal(await sendVote(outcome));
+      const sent = { ...picks };
+      const result = await sendVote(outcome);
+      // The picks made so far went in with the vote; later ones are sent as they are made.
+      stored = sent;
+      judged = matchup.id;
+      if (Object.keys(sent).length) judgeNote.textContent = 'Saved with your vote.';
+      reveal(result);
+      if (Object.keys(unsaved()).length) saveJudge();
     } catch (error) {
       mark(null);
       if (error.code === 'expired') {
@@ -345,11 +434,11 @@ export function mountArena() {
       model.title = names[side]; // the whole name, where a phone cuts it short
       markPrerelease(model, result[side].model.prerelease);
       const note = box.querySelector('.identity-note');
-      note.textContent = prereleaseNote(result[side].model.provider);
+      note.textContent = prereleaseNote();
       note.hidden = !result[side].model.prerelease;
       // A drawing that came from an X post shows the post; its author is the credit.
       showPost(box.querySelector('.identity-post'), result[side].post);
-      showCredit(box.querySelector('.identity-credit'), result[side].post ? null : result[side].credit);
+      showCredit(box.querySelector('.identity-credit'), result[side].post ? null : result[side].credit, result[side].signed);
       box.hidden = false;
     }
     setState('revealed');
@@ -393,8 +482,10 @@ export function mountArena() {
 
   document.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.target.closest?.('input, textarea, select')) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    // In a criterion's radio buttons the arrows and Space are theirs; the letter keys still vote.
+    const radio = event.target.closest?.('.judge input');
+    if (radio ? key.length > 1 || key === ' ' : event.target.closest?.('input, textarea, select')) return;
 
     if (loupe.open) {
       if (key === 'ArrowLeft' || key === 'ArrowRight') {

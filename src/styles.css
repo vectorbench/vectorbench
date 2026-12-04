@@ -553,6 +553,21 @@ a.credit-who:hover {
   text-decoration-color: var(--beam);
 }
 
+/* The link to the run on GitHub that made and signed a drawing. */
+.credit-signed {
+  color: var(--dust);
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: rgb(169 200 255 / 0.45);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+}
+
+.credit-signed:hover {
+  color: var(--ink);
+  text-decoration-color: var(--beam);
+}
+
 .credit-who svg {
   width: 0.95em;
   height: 0.95em;
@@ -601,7 +616,8 @@ a.credit-who:hover {
   grid-template-areas:
     'left right'
     'foot-left foot-right'
-    'ballot ballot';
+    'ballot ballot'
+    'judge judge';
   gap: 1.125rem var(--gap);
   width: max-content;
 }
@@ -888,6 +904,109 @@ a.credit-who:hover {
 .skip-pair:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+/* Judging by criterion, under the answers: one line per criterion, with the
+   same three stars each time (A, even, B). It is optional, so it is quieter
+   than the vote and sits below it; a line with an answer lights up. */
+.judge {
+  grid-area: judge;
+  min-width: 0;
+  margin-top: 1.25rem;
+  padding-top: 1.125rem;
+  border-top: 1px solid var(--line);
+}
+
+.judge[hidden] {
+  display: none;
+}
+
+.judge-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.judge-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-stretch: 112%;
+  font-weight: 540;
+}
+
+.judge-note {
+  margin: 0;
+  color: var(--dust);
+  font-size: 0.875rem;
+}
+
+.judge-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  column-gap: var(--gap);
+}
+
+.judge-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 1rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.judge-row[hidden] {
+  display: none;
+}
+
+.judge-what {
+  display: grid;
+  margin: 0;
+}
+
+.judge-name {
+  color: var(--dust);
+  font-size: 0.9375rem;
+  font-stretch: 108%;
+  font-weight: 520;
+  transition: color 0.2s ease;
+}
+
+.judge-row:is(:hover, :focus-within, [data-pick]) .judge-name {
+  color: var(--ink);
+}
+
+.judge-hint {
+  color: var(--dust);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.judge-picks {
+  flex-wrap: nowrap;
+  gap: 0 1.125rem;
+}
+
+.judge-picks .mark {
+  gap: 0.4375rem;
+  font-size: 0.9375rem;
+}
+
+.judge-picks input:disabled + .mark {
+  opacity: 0.4;
+}
+
+.judge-picks label:has(input:disabled) {
+  cursor: default;
+}
+
+/* The star takes the colour of the answer it stands for: the two picks are
+   lit, an even call is the green of "both good". */
+.judge-picks input[value='tie']:checked + .mark::before {
+  background: var(--good);
 }
 
 /* After a vote: the next matchup, where the answers were. */
@@ -1289,7 +1408,7 @@ a.credit-who:hover {
   font-size: 0.875rem;
 }
 
-/* Under a pre-release model's name: a test model, and who made it. */
+/* Under a stealth model's code name: "Stealth test model". */
 .test-note {
   display: block;
   margin: 0.125rem 0 0;
@@ -1799,6 +1918,273 @@ td.col-span {
 .tip-chance {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+/* The leaderboard's two charts: the switch, and the chart by criterion
+   (src/criteria.js). */
+.views {
+  margin: 0 0 1.75rem;
+}
+
+.views[hidden] {
+  display: none;
+}
+
+.board[data-view='criteria'] .leads,
+.board:not([data-view='criteria']) .crit,
+.crit[hidden],
+.crit [hidden] {
+  display: none;
+}
+
+.crit {
+  max-width: 80rem;
+  margin: 0 0 4rem;
+}
+
+/* Which models are drawn: each a switch in its own colour. One left out
+   keeps its name and loses its light. */
+.crit-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.crit-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.875rem 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 1.125rem;
+  background: none;
+  color: var(--dust);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-stretch: 106%;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.crit-model:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+
+.crit-model[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--c) 55%, transparent);
+  color: var(--ink);
+}
+
+.crit-model:focus-visible {
+  outline: 2px solid var(--beam);
+  outline-offset: 2px;
+}
+
+.crit-swatch {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--c);
+  clip-path: var(--star);
+}
+
+.crit-model[aria-pressed='false'] .crit-swatch {
+  background: var(--dust);
+  scale: 0.4;
+}
+
+.crit-plot {
+  display: flex;
+  justify-content: center;
+  margin: 1.5rem 0 1.75rem;
+}
+
+.crit-svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.crit-ring,
+.crit-spoke {
+  fill: none;
+  stroke: rgb(169 200 255 / 0.24);
+  stroke-width: 1;
+}
+
+.crit-ring {
+  stroke-dasharray: 3 5;
+}
+
+/* Where a model wins as often as it loses: the chart's "average model". */
+.crit-ring.is-even {
+  stroke: rgb(169 200 255 / 0.5);
+  stroke-dasharray: 5 4;
+}
+
+.crit-scale {
+  fill: var(--dust);
+  font-size: 0.6875rem;
+  font-stretch: 82%;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.crit-scale.is-even {
+  fill: var(--beam);
+  opacity: 1;
+}
+
+.crit-axis {
+  fill: var(--ink);
+  font-size: 0.875rem;
+  font-stretch: 108%;
+  font-weight: 520;
+}
+
+.crit-series {
+  transition: opacity 0.15s ease;
+}
+
+.crit-fill {
+  fill: var(--c);
+  fill-opacity: 0.07;
+  stroke: none;
+}
+
+.crit-line {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.crit-dot {
+  fill: var(--c);
+  stroke: var(--void);
+  stroke-width: 1.5;
+}
+
+/* Pointing at a model brings its outline forward and sets the rest back. */
+.crit.has-lit .crit-series:not(.is-lit) {
+  opacity: 0.22;
+}
+
+.crit-series.is-lit .crit-fill {
+  fill-opacity: 0.16;
+}
+
+.crit-series.is-lit .crit-line {
+  stroke-width: 2.5;
+}
+
+.crit-scroll {
+  overflow-x: auto;
+}
+
+.crit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.crit-table :is(th, td) {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  vertical-align: top;
+}
+
+.crit-table thead th {
+  color: var(--dust);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  vertical-align: bottom;
+}
+
+.crit-table :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.crit-col .crit-swatch {
+  display: inline-block;
+  margin-right: 0.375rem;
+}
+
+.crit-row {
+  min-width: 11rem;
+  font-weight: 400;
+}
+
+.crit-row-name {
+  display: block;
+  font-stretch: 108%;
+  font-weight: 540;
+}
+
+.crit-row-hint {
+  display: block;
+  max-width: 28em;
+  color: var(--dust);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.crit-cell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.15s ease;
+}
+
+.crit-rate {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 380;
+}
+
+.crit-cell.is-best .crit-rate {
+  color: var(--flare);
+  font-weight: 620;
+}
+
+.crit-n,
+.crit-none {
+  color: var(--dust);
+  font-size: 0.75rem;
+}
+
+.crit-table .is-lit {
+  background: var(--wash);
+}
+
+.crit-empty {
+  display: grid;
+  justify-items: start;
+  gap: 0.875rem;
+  max-width: 38rem;
+  padding: 0.5rem 0 1.75rem;
+}
+
+@media (max-width: 640px) {
+  .crit-axis {
+    font-size: 0.75rem;
+  }
+
+  .crit-row-hint {
+    display: none;
+  }
+
+  .crit-row {
+    min-width: 0;
+  }
 }
 
 /* The chart carries the beams on the leaderboard page; the table keeps the numbers. */
@@ -3032,7 +3418,8 @@ input:checked + .mark-box::after {
       'left right'
       'foot-left foot-left'
       'foot-right foot-right'
-      'ballot ballot';
+      'ballot ballot'
+      'judge judge';
   }
 }
 
@@ -3634,6 +4021,13 @@ input:checked + .mark-box::after {
   overflow-wrap: anywhere;
 }
 
+/* A drawing that came with GitHub's signature for its run. */
+.upload-signed {
+  color: var(--dust);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
 .upload-prompt {
   color: var(--dust);
   font-size: 0.875rem;
@@ -3756,7 +4150,7 @@ input:checked + .mark-box::after {
   cursor: default;
 }
 
-/* A model's name with a note on it, such as "Pre-release model" (src/tip.js). */
+/* A model's name with a note on it, such as a stealth model's code name (src/tip.js). */
 [data-tip] {
   cursor: help;
   text-decoration: underline dotted;
