@@ -73,6 +73,6 @@
     "@resvg/resvg-wasm": "^2.6.2",
     "esbuild": "^0.28.2",
     "postal-mime": "^4.2.1",
-    "wrangler": "4.161.0"
+    "wrangler": "4.169.1"
   }
 }
