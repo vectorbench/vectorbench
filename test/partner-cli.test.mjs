@@ -35,3 +35,13 @@ test('a listed model keeps its own route and effort, and an unknown prompt is re
   assert.match(partner(['--model', 'gpt-6.2-astra', '--prompt', 'no-such-prompt', '--dry-run']).stderr, /There is no prompt "no-such-prompt"/);
   assert.match(partner([]).stderr, /Name one model/);
 });
+
+test('an OpenAI model with no key goes to the ChatGPT plan when Codex is installed, and a key keeps it on the API', () => {
+  const onPlan = partner(['--model', 'gpt-6.2-astra', '--prompt', prompts[0].id, '--dry-run'], { OPENAI_API_KEY: '', CODEX_BIN: process.execPath });
+  assert.equal(onPlan.status, 0, onPlan.stderr);
+  assert.match(onPlan.stdout, /on Codex, on your plan/);
+  assert.match(onPlan.stdout, /1 runs to make/);
+  const noCodex = partner(['--model', 'gpt-6.2-astra', '--dry-run'], { OPENAI_API_KEY: '', CODEX_BIN: '/nowhere/codex' });
+  assert.match(noCodex.stderr, /OPENAI_API_KEY.*or install the Codex CLI/);
+  assert.match(partner(['--model', 'gpt-6.2-astra', '--dry-run'], { OPENAI_API_KEY: 'x', CODEX_BIN: process.execPath }).stdout, /billed to your OPENAI_API_KEY/);
+});

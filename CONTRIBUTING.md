@@ -32,8 +32,9 @@ takes the same options and writes to `harness/trial-partner/<model>/`.
 environment or in a `.env` file in the folder you run it from: one of
 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY` or
 `OPENROUTER_API_KEY`. Two routes need no key: a Claude model runs through
-Claude Code on your Claude plan unless you pass `--api`, and `--codex` runs
-an OpenAI model through the Codex CLI on your ChatGPT plan.
+Claude Code on your Claude plan unless you pass `--api`, and an OpenAI model
+runs through the Codex CLI on your ChatGPT plan when `OPENAI_API_KEY` isn't
+set (or when you pass `--codex`). Other makers' models need their API key.
 
 **Try one prompt first.** A model at its highest reasoning setting can
 spend a lot on one drawing. Draw one, and read what it cost in

@@ -10,7 +10,8 @@
 //   --via <provider>   anthropic | openai | gemini | xai | openrouter: whose API answers
 //   --api-model <id>   the model's id at that API (default: the --model id)
 //   --effort <level>   its highest reasoning setting, up to max
-//   --codex            an OpenAI model through the Codex CLI on your ChatGPT plan
+//   --codex            an OpenAI model through the Codex CLI on your ChatGPT plan; the default
+//                      when OPENAI_API_KEY isn't set and Codex is installed
 //   --api              a Claude model on API credits; without it, through Claude Code on your Claude plan
 //   --dry-run          show what would be asked and what is missing, and ask nothing
 //   --out <dir>        where to write (default harness/trial-partner/<model> in a clone,
@@ -71,8 +72,11 @@ for (const p of wantedPrompts) if (!prompts.some((x) => x.id === p)) stop(`There
 
 /* What it runs on ---------------------------------------------------------- */
 
-const route = model.via === 'anthropic' && !flag('api') ? 'Claude Code' : model.via === 'openai' && flag('codex') ? 'Codex' : 'API';
 const keyName = KEYS[model.via];
+// An OpenAI model with no API key goes to the ChatGPT plan when the Codex CLI is here, without being told to.
+const codexBin = process.env.CODEX_BIN || 'codex';
+const codex = model.via === 'openai' && (flag('codex') || (!process.env[keyName] && works(codexBin, ['--version'])));
+const route = model.via === 'anthropic' && !flag('api') ? 'Claude Code' : codex ? 'Codex' : 'API';
 const chrome = findChrome();
 const missing = check({ model, route });
 
@@ -96,7 +100,8 @@ if (!dryRun && !works('docker', ['image', 'inspect', IMAGE])) {
 
 // --paid: the partner's own key pays, which is what a partner run is.
 const harnessArgs = ['scripts/harness.mjs', '--model', model.id, '--prompt', wantedPrompts.join(','), '--out', OUT, '--paid'];
-for (const name of ['codex', 'api', 'dry-run']) if (flag(name)) harnessArgs.push(`--${name}`);
+for (const name of ['api', 'dry-run']) if (flag(name)) harnessArgs.push(`--${name}`);
+if (codex) harnessArgs.push('--codex');
 if (option('concurrency')) harnessArgs.push('--concurrency', option('concurrency'));
 const ran = spawnSync(process.execPath, harnessArgs, {
   cwd: ROOT,
