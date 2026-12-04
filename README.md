@@ -107,9 +107,10 @@ Then ask:
 `--paid` allows a run on API credits, which you pay for. For a Claude model
 add `--api` as well, for example
 `--model claude-opus-5-5 --prompt chessboard --api --paid`. Without `--api`
-Claude models run through Claude Code on a Claude subscription, and with
-`--codex` OpenAI models run through the Codex CLI on a ChatGPT plan. Both
-need that tool installed and signed in.
+Claude models run through Claude Code on a Claude subscription; with
+`--codex` OpenAI models run through the Codex CLI on a ChatGPT plan, and
+with `--grok-build` xAI models run through Grok Build on a Grok plan. Each
+needs that tool installed and signed in.
 
 The drawing is written to `harness/trial/chessboard/gpt-6.2-astra.svg`. The
 log next to it, in `harness/trial/log/`, records the request, the reasoning

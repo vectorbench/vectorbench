@@ -71,11 +71,30 @@ function readArguments(input) {
 }
 
 /**
- * One run's state, fed Claude Code's stream-json events (`handle`) and our
+ * What differs between the agents that speak this stream format. Claude Code
+ * is the default; harness/grok-build.mjs passes its own.
+ */
+const CLAUDE_CODE = {
+  by: 'claude-code',
+  name: 'Claude Code',
+  /** The tools a session may offer the model. */
+  allowed: (tool) => [toolName(tool)],
+  /** Whether our tool has to be in the session's first list of tools. */
+  listsOurTool: true,
+  /** Whether `apiKeySource` says the plan pays, not a key. */
+  onPlan: (source) => !source || source === 'none',
+  /** A tool_use block's arguments for our tool, or null when the call is one the agent answers itself. */
+  unwrap: (block, input) => input,
+  /** Whether the agent runs a call as soon as its block is whole, before the reply has ended. */
+  eager: false,
+};
+
+/**
+ * One run's state, fed the agent's stream-json events (`handle`) and our
  * tool's calls (`call`). It decides when the run is over, the way loop.mjs
  * does, and calls `end()` once when it is; `say(text)` sends a user message.
  */
-export function session({ tool, sandbox, limits, say, end, clock = Date.now }) {
+export function session({ tool, sandbox, limits, say, end, clock = Date.now, agent = CLAUDE_CODE }) {
   const startedAt = clock();
   const replies = [];
   const owners = new Map(); // tool_use id → its reply
@@ -117,7 +136,10 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now }) {
 
   // Every call of a finished reply has its result: where the loop would ask again.
   const settle = (reply) => {
-    if (exit || failure || !reply.stopped || !reply.calls.length) return;
+    if (exit || failure || !reply.stopped) return;
+    // A reply that only used the agent's own tools: the agent asks again once they are answered.
+    if (!reply.calls.length && reply.own.length && reply.own.every((id) => reply.results.has(id))) return void overBudget();
+    if (!reply.calls.length) return;
     if (reply.calls.some((call) => !reply.results.has(call.id))) return;
     if (submitted) finish('submitted');
     else overBudget();
@@ -131,31 +153,52 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now }) {
       finish('replies');
       return;
     }
-    current = { n: replies.length + 1, id: message.id ?? null, model: message.model ?? null, blocks: [], json: [], stop: null, counts: message.usage ?? {}, calls: [], uses: [], results: new Map(), notes: [], stopped: false };
+    current = { n: replies.length + 1, id: message.id ?? null, model: message.model ?? null, blocks: [], json: [], stop: null, counts: message.usage ?? {}, calls: [], uses: [], own: [], results: new Map(), notes: [], stopped: false };
     replies.push(current);
+  }
+
+  // The call a tool_use block makes of our tool, or null when the agent answers it itself.
+  function callOf(reply, index) {
+    const block = reply.blocks[index];
+    let input = block.input ?? {};
+    if (reply.json[index]) {
+      try {
+        input = JSON.parse(reply.json[index]);
+      } catch {
+        block.partial_json = reply.json[index];
+        return { id: block.id, error: `The arguments of that call were not valid JSON, so nothing was run. They began: ${reply.json[index].slice(0, 200)}` };
+      }
+    }
+    block.input = input;
+    const ours = agent.unwrap(block, input, tool);
+    if (ours === null) return null;
+    const read = readArguments(ours);
+    return read.error ? { id: block.id, error: read.error } : { id: block.id, command: read.command };
+  }
+
+  // An eager agent calls us when the block is whole: the call is known then, with the reply still open.
+  function blockEnded(reply, index) {
+    if (!agent.eager || reply.blocks[index]?.type !== 'tool_use') return;
+    const call = callOf(reply, index);
+    if (!call) return;
+    reply.all = [...(reply.all ?? []), call];
+    reply.calls = reply.all;
+    reply.budget ??= budgetLine(reply.n, startedAt, limits, clock());
+    poke();
   }
 
   function stopped(reply) {
     reply.stopped = true;
     reply.at = new Date(clock()).toISOString();
     reply.ended = ENDED[reply.stop] ?? 'truncated';
-    reply.budget = budgetLine(reply.n, startedAt, limits, clock());
+    reply.budget ??= budgetLine(reply.n, startedAt, limits, clock());
     const calls = [];
+    reply.own = [];
     reply.blocks.forEach((block, index) => {
       if (block?.type !== 'tool_use') return;
-      let input = block.input ?? {};
-      if (reply.json[index]) {
-        try {
-          input = JSON.parse(reply.json[index]);
-        } catch {
-          calls.push({ id: block.id, error: `The arguments of that call were not valid JSON, so nothing was run. They began: ${reply.json[index].slice(0, 200)}` });
-          block.partial_json = reply.json[index];
-          return;
-        }
-      }
-      block.input = input;
-      const read = readArguments(input);
-      calls.push(read.error ? { id: block.id, error: read.error } : { id: block.id, command: read.command });
+      const call = callOf(reply, index);
+      if (call) calls.push(call);
+      else reply.own.push(block.id);
     });
     reply.uses = calls.map((call) => call.id);
     reply.all = calls;
@@ -165,8 +208,11 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now }) {
 
     if (reply.ended === 'refused') return finish('refused');
     if (reply.ended === 'truncated')
-      reply.notes.push({ role: 'harness', by: 'claude-code', text: 'The reply hit the output cap. Claude Code goes on with such a turn itself, asking the model in its own words to resume.' });
+      reply.notes.push({ role: 'harness', by: agent.by, text: `The reply hit the output cap. ${agent.name} goes on with such a turn itself, asking the model in its own words to resume.` });
+    if (reply.own.length) reply.notes.push({ role: 'harness', by: agent.by, text: `This reply used ${agent.name}'s own tools (${reply.blocks.filter((block) => reply.own.includes(block?.id)).map((block) => block.name).join(', ')}), which ${agent.name} answered itself.` });
     if (reply.calls.length) misses = 0;
+    // A reply spent on the agent's own tools ran no command, but it is not a reply without a call.
+    else if (reply.own.length && reply.ended === 'calls') poke();
     else if (++misses >= limits.misses) return finish('no-commands');
     poke();
     settle(reply);
@@ -190,6 +236,8 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now }) {
       else if (delta.type === 'thinking_delta') block.thinking = (block.thinking ?? '') + delta.thinking;
       else if (delta.type === 'signature_delta') block.signature = delta.signature;
       else if (delta.type === 'input_json_delta') reply.json[event.index] = (reply.json[event.index] ?? '') + delta.partial_json;
+    } else if (event.type === 'content_block_stop') {
+      blockEnded(reply, event.index);
     } else if (event.type === 'message_delta') {
       if (event.delta?.stop_reason) reply.stop = event.delta.stop_reason;
       const counted = Object.entries(event.usage ?? {}).filter(([, value]) => value != null);
@@ -207,9 +255,9 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now }) {
     if (result.is_error || result.subtype !== 'success') {
       if (result.subtype === 'error_max_turns' && replies.length >= limits.replies) return finish('replies');
       const why = result.result || (result.errors ?? []).join('; ') || result.subtype || 'no answer';
-      return fail(new ProviderError(`Claude Code: ${why}`, { fatal: /authenticate|log ?in|time limit|usage limit/i.test(why) }));
+      return fail(new ProviderError(`${agent.name}: ${why}`, { fatal: /authenticate|log ?in|signed in|time limit|usage limit/i.test(why) }));
     }
-    if (!last || last.calls.length) return fail(new ProviderError(`Claude Code ended the turn before the reply's results were back (${result.stop_reason ?? result.subtype})`));
+    if (!last || last.calls.length) return fail(new ProviderError(`${agent.name} ended the turn before the reply's results were back (${result.stop_reason ?? result.subtype})`));
     if (overBudget()) return;
     last.said = last.ended === 'truncated' ? cutOff : noCommand;
     say(last.said);
@@ -224,7 +272,7 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now }) {
       const content = typeof block.content === 'string' ? [{ type: 'text', text: block.content }] : (block.content ?? []);
       reply.results.set(block.tool_use_id, {
         id: block.tool_use_id,
-        by: 'claude-code',
+        by: agent.by,
         text: content.filter((part) => part.type === 'text').map((part) => part.text).join('\n'),
         images: content.filter((part) => part.type === 'image').map((part) => ({ mime: part.source?.media_type, data: part.source?.data })),
       });
@@ -279,14 +327,14 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now }) {
           claude_code_version: event.claude_code_version,
         };
         raw.unshift({ type: 'session', init });
-        if (event.apiKeySource && event.apiKeySource !== 'none')
-          return fail(new ProviderError(`Claude Code used an API key (${event.apiKeySource}), not the subscription`, { fatal: true }));
-        const extra = (event.tools ?? []).filter((name) => name !== toolName(tool));
-        if (extra.length) return fail(new ProviderError(`Claude Code offered the model tools besides ours: ${extra.join(', ')}`, { fatal: true }));
-        if (!(event.tools ?? []).includes(toolName(tool))) {
-          const status = (event.mcp_servers ?? []).find((server) => server.name === SERVER)?.status ?? 'missing';
-          return fail(new ProviderError(`Claude Code didn't get our tool (MCP server ${status})`));
-        }
+        if (!agent.onPlan(event.apiKeySource))
+          return fail(new ProviderError(`${agent.name} used an API key (${event.apiKeySource}), not the subscription`, { fatal: true }));
+        const allowed = agent.allowed(tool);
+        const extra = (event.tools ?? []).filter((name) => !allowed.includes(name));
+        if (extra.length) return fail(new ProviderError(`${agent.name} offered the model tools besides ours: ${extra.join(', ')}`, { fatal: true }));
+        const status = (event.mcp_servers ?? []).find((server) => server.name === SERVER)?.status ?? 'missing';
+        if (agent.listsOurTool ? !(event.tools ?? []).includes(toolName(tool)) : status === 'missing')
+          return fail(new ProviderError(`${agent.name} didn't get our tool (MCP server ${status})`));
       } else if (event.type === 'stream_event') {
         streamed(event.event ?? {});
       } else if (event.type === 'user') {
@@ -300,7 +348,7 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now }) {
       } else if (event.type === 'system' && event.subtype !== 'status') {
         // Retries, compaction and anything else Claude Code did on its own, for the record.
         raw.push(event);
-        if (event.subtype === 'compact_boundary') current?.notes.push({ role: 'harness', by: 'claude-code', text: 'Claude Code compacted the conversation here.' });
+        if (event.subtype === 'compact_boundary') current?.notes.push({ role: 'harness', by: agent.by, text: `${agent.name} compacted the conversation here.` });
       }
     },
 
@@ -315,8 +363,8 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now }) {
       // Without an id (an older Claude Code), the first unanswered call with the same command.
       const unanswered = (r) => r.all?.find((c) => !r.results.has(c.id) && c.command === read.command);
       const reply = await until(() => {
-        const owner = id ? owners.get(id) : replies.findLast((r) => r.stopped && unanswered(r));
-        return owner?.stopped ? owner : null;
+        const owner = id ? owners.get(id) : replies.findLast((r) => (r.stopped || agent.eager) && unanswered(r));
+        return owner?.stopped || (agent.eager && owner) ? owner : null;
       }, CATCH_UP_MS);
       if (!reply) return { text: 'Not run: the harness could not match this call to a reply.', images: [], isError: true };
       const useId = id ?? unanswered(reply).id;
@@ -418,7 +466,7 @@ export async function answerRpc(message, { tool, call }) {
 }
 
 /** Serves our tool to one Claude Code process: 127.0.0.1, a free port, a path no one else knows. */
-async function serve(handler) {
+export async function serve(handler) {
   const path = `/mcp/${randomBytes(16).toString('hex')}`;
   const server = createServer(async (request, response) => {
     if (request.url !== path) return response.writeHead(404).end();

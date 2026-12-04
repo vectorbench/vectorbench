@@ -31,10 +31,12 @@ takes the same options and writes to `harness/trial-partner/<model>/`.
 **The key.** The run is billed to your own API key. Put it in the
 environment or in a `.env` file in the folder you run it from: one of
 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY` or
-`OPENROUTER_API_KEY`. Two routes need no key: a Claude model runs through
-Claude Code on your Claude plan unless you pass `--api`, and an OpenAI model
+`OPENROUTER_API_KEY`. Three routes need no key: a Claude model runs through
+Claude Code on your Claude plan unless you pass `--api`; an OpenAI model
 runs through the Codex CLI on your ChatGPT plan when `OPENAI_API_KEY` isn't
-set (or when you pass `--codex`). Other makers' models need their API key.
+set (or when you pass `--codex`); and an xAI model runs through Grok Build
+on your Grok plan when `XAI_API_KEY` isn't set (or when you pass
+`--grok-build`). Other makers' models need their API key.
 
 **Try one prompt first.** A model at its highest reasoning setting can
 spend a lot on one drawing. Draw one, and read what it cost in

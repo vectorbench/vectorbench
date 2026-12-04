@@ -45,3 +45,10 @@ test('an OpenAI model with no key goes to the ChatGPT plan when Codex is install
   assert.match(noCodex.stderr, /OPENAI_API_KEY.*or install the Codex CLI/);
   assert.match(partner(['--model', 'gpt-6.2-astra', '--dry-run'], { OPENAI_API_KEY: 'x', CODEX_BIN: process.execPath }).stdout, /billed to your OPENAI_API_KEY/);
 });
+
+test('an xAI model with no key goes to the Grok plan when Grok Build is installed', () => {
+  const custom = ['--model', 'grok-9', '--via', 'xai', '--effort', 'high', '--prompt', prompts[0].id, '--dry-run'];
+  assert.match(partner(custom, { XAI_API_KEY: '', GROK_BIN: process.execPath }).stdout, /on Grok Build, on your plan/);
+  assert.match(partner(custom, { XAI_API_KEY: '', GROK_BIN: '/nowhere/grok' }).stderr, /XAI_API_KEY.*or install Grok Build/);
+  assert.match(partner(custom, { XAI_API_KEY: 'x', GROK_BIN: process.execPath }).stdout, /billed to your XAI_API_KEY/);
+});

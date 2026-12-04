@@ -12,6 +12,8 @@
 //   --effort <level>   its highest reasoning setting, up to max
 //   --codex            an OpenAI model through the Codex CLI on your ChatGPT plan; the default
 //                      when OPENAI_API_KEY isn't set and Codex is installed
+//   --grok-build       an xAI model through Grok Build on your Grok plan; the default
+//                      when XAI_API_KEY isn't set and Grok Build is installed
 //   --api              a Claude model on API credits; without it, through Claude Code on your Claude plan
 //   --dry-run          show what would be asked and what is missing, and ask nothing
 //   --out <dir>        where to write (default harness/trial-partner/<model> in a clone,
@@ -76,7 +78,10 @@ const keyName = KEYS[model.via];
 // An OpenAI model with no API key goes to the ChatGPT plan when the Codex CLI is here, without being told to.
 const codexBin = process.env.CODEX_BIN || 'codex';
 const codex = model.via === 'openai' && (flag('codex') || (!process.env[keyName] && works(codexBin, ['--version'])));
-const route = model.via === 'anthropic' && !flag('api') ? 'Claude Code' : codex ? 'Codex' : 'API';
+// The same for an xAI model and the Grok plan, with Grok Build.
+const grokBin = process.env.GROK_BIN || 'grok';
+const grokBuild = model.via === 'xai' && (flag('grok-build') || (!process.env[keyName] && works(grokBin, ['--version'])));
+const route = model.via === 'anthropic' && !flag('api') ? 'Claude Code' : codex ? 'Codex' : grokBuild ? 'Grok Build' : 'API';
 const chrome = findChrome();
 const missing = check({ model, route });
 
@@ -102,6 +107,7 @@ if (!dryRun && !works('docker', ['image', 'inspect', IMAGE])) {
 const harnessArgs = ['scripts/harness.mjs', '--model', model.id, '--prompt', wantedPrompts.join(','), '--out', OUT, '--paid'];
 for (const name of ['api', 'dry-run']) if (flag(name)) harnessArgs.push(`--${name}`);
 if (codex) harnessArgs.push('--codex');
+if (grokBuild) harnessArgs.push('--grok-build');
 if (option('concurrency')) harnessArgs.push('--concurrency', option('concurrency'));
 const ran = spawnSync(process.execPath, harnessArgs, {
   cwd: ROOT,

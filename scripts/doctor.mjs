@@ -79,18 +79,20 @@ export function routes() {
   return [
     { name: 'Claude Code (Claude models, on your Claude plan)', ok: works('claude', ['--version']), fix: 'Install it and sign in, or use ANTHROPIC_API_KEY with --api.' },
     { name: 'The Codex CLI (OpenAI models, on your ChatGPT plan: used when OPENAI_API_KEY is not set, or with --codex)', ok: works(process.env.CODEX_BIN || 'codex', ['--version']), fix: 'Install it and sign in, or use OPENAI_API_KEY.' },
+    { name: 'Grok Build (xAI models, on your Grok plan: used when XAI_API_KEY is not set, or with --grok-build)', ok: works(process.env.GROK_BIN || 'grok', ['--version']), fix: 'Install it and sign in, or use XAI_API_KEY.' },
     ...PROVIDERS.map((provider) => [provider, KEYS[provider]]).map(([provider, key]) => ({ name: `${key} (${provider}'s API)`, ok: Boolean(process.env[key]), fix: `Set it in the environment or in a .env file here, to draw through ${provider}'s API.` })),
   ];
 }
 
-/** What is missing to draw with `model` over `route` ('Claude Code' | 'Codex' | 'API'): lines to print. */
+/** What is missing to draw with `model` over `route` ('Claude Code' | 'Codex' | 'Grok Build' | 'API'): lines to print. */
 export function check({ model, route }) {
   const missing = machine()
     .filter((item) => !item.ok)
     .map((item) => `${item.name}. ${item.fix}`);
   if (route === 'Claude Code' && !works('claude', ['--version'])) missing.push('Claude Code, installed and signed in (or pass --api to use ANTHROPIC_API_KEY).');
   if (route === 'Codex' && !works(process.env.CODEX_BIN || 'codex', ['--version'])) missing.push('The Codex CLI, installed and signed in.');
-  if (route === 'API' && !process.env[KEYS[model.via]]) missing.push(`${KEYS[model.via]}, in the environment or in a .env file here${model.via === 'openai' ? ' (or install the Codex CLI and sign in, to use your ChatGPT plan)' : ''}.`);
+  if (route === 'Grok Build' && !works(process.env.GROK_BIN || 'grok', ['--version'])) missing.push('Grok Build, installed and signed in.');
+  if (route === 'API' && !process.env[KEYS[model.via]]) missing.push(`${KEYS[model.via]}, in the environment or in a .env file here${model.via === 'openai' ? ' (or install the Codex CLI and sign in, to use your ChatGPT plan)' : model.via === 'xai' ? ' (or install Grok Build and sign in, to use your Grok plan)' : ''}.`);
   return missing;
 }
 

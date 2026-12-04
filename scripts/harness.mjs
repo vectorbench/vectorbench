@@ -19,8 +19,10 @@
 //   --effort <level>  ask at this effort instead of each model's own
 //   --replies <n> --minutes <n>   another budget than harness/request.mjs's
 //   --concurrency <n>  runs at once per provider (default 3)
+//   --grok-build      ask xAI models through Grok Build on a Grok plan
+//                     (harness/grok-build.mjs), the same way. GROK_BIN picks the install.
 //   --paid            also ask models that would run on paid API credits. Without it
-//                     only plan routes run (Claude Code, and Codex with --codex): the
+//                     only plan routes run (Claude Code, Codex with --codex, Grok Build with --grok-build): the
 //                     owner's rule from 19 November 2026 is to draw on the Claude and
 //                     ChatGPT plans only, so pass it only when the owner says to
 //   --harness 1       ask the way version 1 did (its request, budget and sandbox
@@ -118,6 +120,9 @@ If an image does not reach you, write "no image" to the file instead of guessing
 const viaSubscription = (model) => model.via === 'anthropic' && !flag('api');
 // OpenAI models run on the ChatGPT subscription through Codex when --codex says so.
 const viaCodex = (model) => model.via === 'openai' && flag('codex');
+// xAI models run on a Grok plan through Grok Build when --grok-build says so.
+const viaGrokBuild = (model) => model.via === 'xai' && flag('grok-build');
+const onPlan = (model) => viaSubscription(model) || viaCodex(model) || viaGrokBuild(model);
 // --via <route>: the OpenAI models named go through a harness-only route
 // (harness/adapters/index.mjs), each only if it was checked for that model.
 const via = option('via');
@@ -279,6 +284,10 @@ async function ask(prompt, model, renderer, imageId) {
       // Claude Code runs the same tool in the same sandbox on the Claude subscription (harness/claude-code.mjs).
       const { drawWithClaudeCode } = await import('../harness/claude-code.mjs');
       result = await drawWithClaudeCode({ model: model.model, effort, maxOutputTokens: cap, text, tool, sandbox, limits: budget });
+    } else if (viaGrokBuild(model)) {
+      // Grok Build runs the same tool in the same sandbox on the Grok plan (harness/grok-build.mjs).
+      const { drawWithGrokBuild } = await import('../harness/grok-build.mjs');
+      result = await drawWithGrokBuild({ model: model.model, effort, text, tool, sandbox, limits: budget });
     } else if (viaCodex(model)) {
       // Codex runs the same tool in the same sandbox on the ChatGPT subscription (harness/codex.mjs).
       const { drawWithCodex } = await import('../harness/codex.mjs');
@@ -321,11 +330,11 @@ async function ask(prompt, model, renderer, imageId) {
   }
   const outcome = result.exit === 'refused' ? 'refused' : svg ? 'drawn' : 'invalid';
   // Dollars as the provider reports them, or worked out from list prices.
-  // The subscription pays for a Claude Code or Codex run, so its figure is what the API would have charged.
+  // The subscription pays for a Claude Code, Codex or Grok Build run, so its figure is what the API would have charged.
   const usage = {
     ...result.usage,
     cost: result.usage.cost ?? (estimate(model.id, result.usage) == null ? null : estimate(model.id, result.usage) * (PRICE_RATIO[model.via] ?? 1)),
-    costIs: result.usage.cost ? 'reported' : result.route.via === 'claude-code' || result.route.via === 'codex' ? 'subscription' : 'estimated',
+    costIs: result.usage.cost ? 'reported' : ['claude-code', 'codex', 'grok-build'].includes(result.route.via) ? 'subscription' : 'estimated',
   };
 
   await mkdir(join(OUT, 'log', prompt.id), { recursive: true });
@@ -342,8 +351,8 @@ async function ask(prompt, model, renderer, imageId) {
         baseUrl: result.route.url,
         apiModel: model.model,
         effort: effort ?? null,
-        // Codex sends no output cap: ChatGPT's own applies.
-        maxOutputTokens: viaCodex(model) ? null : cap,
+        // Codex and Grok Build send no output cap of ours: the plan's own applies.
+        maxOutputTokens: viaCodex(model) || viaGrokBuild(model) ? null : cap,
         servedModel: result.servedModel,
         responseIds: result.responseIds,
         askedAt,
@@ -473,11 +482,11 @@ if (flag('sheet')) {
 const wanted = [];
 for (const model of models.filter((m) => !onlyModels || onlyModels.includes(m.id)).map(routed)) {
   // Owner's rule, 19 Nov 2026: drawings are made on the Claude and ChatGPT plans only.
-  if (!viaSubscription(model) && !viaCodex(model) && !flag('paid')) {
-    console.log(`Skipping ${model.name}: it would run on paid API credits${model.via === 'openai' ? ' (--codex puts it on the ChatGPT plan)' : ''}. --paid allows that, billed to your own key.`);
+  if (!onPlan(model) && !flag('paid')) {
+    console.log(`Skipping ${model.name}: it would run on paid API credits${model.via === 'openai' ? ' (--codex puts it on the ChatGPT plan)' : model.via === 'xai' ? ' (--grok-build puts it on the Grok plan)' : ''}. --paid allows that, billed to your own key.`);
     continue;
   }
-  if (!viaSubscription(model) && !viaCodex(model) && !process.env[keyOf(model)]) {
+  if (!onPlan(model) && !process.env[keyOf(model)]) {
     console.log(`Skipping ${model.name}: ${keyOf(model)} is not set.`);
     continue;
   }
