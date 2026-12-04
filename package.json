@@ -35,7 +35,8 @@
     "harness/Dockerfile",
     "worker/svg.js",
     "src/model-apis.js",
-    ".env.example"
+    ".env.example",
+    "NOTICE"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",

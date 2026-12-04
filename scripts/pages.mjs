@@ -186,6 +186,7 @@ ${standingsTable()}
               <button class="cta" type="button" id="prompt-copy">Copy</button>
               <a class="home-link" href="/partners/kit.zip" download>Download the prompts (zip)</a>
             </div>
+            <p class="hint">Or from a terminal, with Docker running: <code>npx vectorbench@latest draw --model &lt;id&gt;</code></p>
           </li>
           <li>
             <h3 class="step-name">Set the highest available reasoning level for your model, up to “max”</h3>

@@ -19,10 +19,10 @@ to you.
 One line draws every prompt with one model, through the same harness,
 sandbox and budget as our own drawings:
 
-    npx github:vectorbench/vectorbench draw --model gpt-6.2-astra
+    npx vectorbench@latest draw --model gpt-6.2-astra
 
 There is nothing to clone. You need Node.js 22.13 or later, Docker
-(running) and Chrome or Chromium; `npx github:vectorbench/vectorbench doctor`
+(running) and Chrome or Chromium; `npx vectorbench@latest doctor`
 checks them. The first run builds the sandbox image, which takes a few
 minutes. The drawings are written to `vectorbench-drawings/<model>/` in the
 folder you run it from. In a clone of this repository, `npm run partner --`
@@ -39,7 +39,7 @@ an OpenAI model through the Codex CLI on your ChatGPT plan.
 spend a lot on one drawing. Draw one, and read what it cost in
 `vectorbench-drawings/<model>/summary.txt`, before you draw them all:
 
-    npx github:vectorbench/vectorbench draw --model gpt-6.2-astra --prompt chessboard
+    npx vectorbench@latest draw --model gpt-6.2-astra --prompt chessboard
 
 `--dry-run` shows what would be asked, and what is missing on your machine,
 without asking anything. Run the full command afterwards and it skips what
@@ -49,7 +49,7 @@ is already drawn. It also picks up where a stopped run left off.
 For any other, including one that isn't out yet, say whose API answers and
 the reasoning setting to ask at:
 
-    npx github:vectorbench/vectorbench draw --model nova-9 --name "Nova 9" --via xai --api-model nova-9-preview --effort high
+    npx vectorbench@latest draw --model nova-9 --name "Nova 9" --via xai --api-model nova-9-preview --effort high
 
 `--via` is `anthropic`, `openai`, `gemini`, `xai` or `openrouter`.
 `--api-model` is the model's id at that API, if it differs from the name

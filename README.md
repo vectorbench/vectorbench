@@ -67,14 +67,14 @@ A few tests drive a real browser. They look for Chrome or Chromium in
 If you can run a model and want its drawings in the arena, one line does
 it, on your own API key or plan, with nothing to clone:
 
-    npx github:vectorbench/vectorbench draw --model gpt-6.2-astra
+    npx vectorbench@latest draw --model gpt-6.2-astra
 
 It draws every prompt through the harness below and leaves a zip to send at
 https://vectorbench.ai/partners. It needs Node.js 22.13 or later, Docker
 (running) and Chrome or Chromium; this checks them, and says what to do
 about anything missing:
 
-    npx github:vectorbench/vectorbench doctor
+    npx vectorbench@latest doctor
 
 In a clone, `npm run partner -- --model gpt-6.2-astra` is the same command.
 `CONTRIBUTING.md` has the details: keys, cost, and models we don't list.
