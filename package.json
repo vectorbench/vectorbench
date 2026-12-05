@@ -79,6 +79,6 @@
     "@sigstore/verify": "4.1.4",
     "esbuild": "^0.28.2",
     "postal-mime": "^4.2.1",
-    "wrangler": "4.161.0"
+    "wrangler": "4.170.0"
   }
 }
