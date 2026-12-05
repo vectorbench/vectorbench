@@ -40,6 +40,7 @@ export const SIGNER = /^https:\/\/github\.com\/vectorbench\/vectorbench\/\.githu
  */
 export const RELEASES = {
   '3.1.0': 'd392b4414b591186b95f95f556024e1200d70fab',
+  '3.1.1': '6733950221996231031c3e9689add86f4da2fefd',
 };
 
 // The certificate's fields (https://github.com/sigstore/fulcio/blob/main/docs/oid-info.md).
