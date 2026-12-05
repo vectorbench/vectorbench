@@ -7,8 +7,8 @@
 # Bump the tag when anything here changes; the tag is written to each log.
 #
 # 4 (18 November 2026): more to draw with and more to look with. Libraries
-# for path booleans, noise, perceptual colour, 3D meshes, graph layout and
-# raster-to-vector tracing; Graphviz; SVGO; a shelf of open-licence fonts to
+# for path booleans, noise, perceptual color, 3D meshes, graph layout and
+# raster-to-vector tracing; Graphviz; SVGO; a shelf of open-license fonts to
 # outline lettering in; and the `zoom`, `compare`, `weigh` and `shrink`
 # commands (box/tools.py). Most entries were pressed against the 200 KB
 # limit (120 of the 287 drawn with image 3 were over 180 KB), which `weigh`
@@ -29,7 +29,7 @@
 # 7 (18 November 2026), from the first harness 2 runs (Haiku 5.5, GPT-6.1
 # Terra, GPT-6.2 Astra): `vb3d`, a module that renders trimesh meshes as
 # shaded SVG (hidden surfaces removed, cast shadows, exact outlines and
-# crease lines), since no run modelled its subject in 3D although the request
+# crease lines), since no run modeled its subject in 3D although the request
 # suggests it; OpenCV, which two runs reached for; and `submit drawing.svg`
 # now works (it was refused for its argument, once at reply 37 of 40); and
 # /work/README.md, a one-page guide to the commands, import names and vb3d,
@@ -48,16 +48,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       chromium \
       # Languages.
       python3 python3-pip python-is-python3 nodejs \
-      # Python libraries for geometry, colour, paths and XML.
+      # Python libraries for geometry, color, paths and XML.
       python3-numpy python3-scipy python3-pil python3-lxml python3-shapely \
       python3-fonttools python3-matplotlib python3-skimage python3-cairosvg \
-      # Exact maths, and graphs with their layouts.
+      # Exact math, and graphs with their layouts.
       python3-sympy python3-networkx \
       # Vector and raster tools. Graphviz lays out diagrams (dot -Tsvg).
       inkscape imagemagick librsvg2-bin potrace libxml2-utils graphviz scour \
       # Fonts behind the generic families (sans-serif, serif, monospace).
       fonts-dejavu-core fonts-liberation2 fonts-noto-core fonts-noto-color-emoji \
-      # Open-licence typefaces to turn lettering into outlines with
+      # Open-license typefaces to turn lettering into outlines with
       # (inkscape --export-text-to-path, or fontTools); fc-list lists them.
       fonts-dejavu-extra fonts-ebgaramond fonts-lato fonts-open-sans fonts-roboto-unhinted \
       fonts-cantarell fonts-urw-base35 fonts-texgyre fonts-firacode fonts-inter \
@@ -71,11 +71,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       skia-pathops \
       # Smooth noise for organic shapes and texture.
       opensimplex \
-      # Perceptual colour: OKLCH mixing, gradients, contrast.
+      # Perceptual color: OKLCH mixing, gradients, contrast.
       coloraide \
       # 3D meshes and solids to model a subject in, then project to 2D.
       trimesh manifold3d mapbox-earcut \
-      # Colour raster-to-vector tracing (potrace does one colour).
+      # Color raster-to-vector tracing (potrace does one color).
       vtracer \
       # Image processing that models reach for by name (cv2).
       opencv-python-headless \

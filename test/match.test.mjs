@@ -60,7 +60,7 @@ test('another model’s drawing of the same prompt does not match', { skip }, as
   assert.equal(result.matches, false);
 });
 
-test('one recoloured shape is enough to fail', { skip }, async () => {
+test('one recolored shape is enough to fail', { skip }, async () => {
   const svg = drawing('cactus', 'vela-2');
   // The cactus's body, in blue.
   const edited = svg.replace(/(width="72" height="210" rx="36" fill=")[^"]*(")/, '$1#2a6fdb$2');

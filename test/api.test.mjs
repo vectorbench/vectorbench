@@ -1283,18 +1283,18 @@ test('after a vote, the pair can be judged by criterion, by the browser that vot
   assert.equal((await judge({ detail: 'left' })).data.code, 'no_vote');
 
   // The pair says what it can be judged on before the vote: neither SVG moves, so not motion.
-  assert.deepEqual(dealt.data.matchup.criteria, ['request', 'accuracy', 'composition', 'colour', 'light', 'detail', 'finish']);
+  assert.deepEqual(dealt.data.matchup.criteria, ['request', 'accuracy', 'composition', 'color', 'light', 'detail', 'finish']);
   browser.look(id);
   // Judgments made before voting go in with the vote; one that makes no sense is dropped, the vote stands.
   const voted = (await call('/api/votes', { method: 'POST', cookie: browser.cookie, body: { matchup: id, outcome: 'left', picks: { finish: 'right', motion: 'left', detail: 'nope' } } }));
   assert.equal(voted.status, 200);
   assert.deepEqual(DB.sqlite.prepare(`SELECT criterion, outcome FROM criteria_votes`).all().map((r) => ({ ...r })), [{ criterion: 'finish', outcome: 'right' }]);
   assert.equal((await judge({ finish: null })).status, 200);
-  assert.deepEqual(voted.data.criteria, ['request', 'accuracy', 'composition', 'colour', 'light', 'detail', 'finish']);
+  assert.deepEqual(voted.data.criteria, ['request', 'accuracy', 'composition', 'color', 'light', 'detail', 'finish']);
 
-  assert.deepEqual((await judge({ detail: 'left', colour: 'tie' })).data, { saved: 2 });
+  assert.deepEqual((await judge({ detail: 'left', color: 'tie' })).data, { saved: 2 });
   // Sending one again changes it; null takes it back.
-  assert.equal((await judge({ detail: 'right', colour: null })).status, 200);
+  assert.equal((await judge({ detail: 'right', color: null })).status, 200);
   assert.deepEqual(DB.sqlite.prepare(`SELECT criterion, outcome FROM criteria_votes`).all().map((r) => ({ ...r })), [{ criterion: 'detail', outcome: 'right' }]);
 
   assert.equal((await judge({ motion: 'left' })).status, 400);

@@ -335,7 +335,7 @@ const usageOf = (counts = {}) => ({
   reasoning: counts.reasoningOutputTokens ?? 0,
 });
 
-/** One request Codex logged, as kept: everything but the conversation, which is summarised. */
+/** One request Codex logged, as kept: everything but the conversation, which is summarized. */
 export function requestRecord(url, body) {
   const { input = [], client_metadata, prompt_cache_key, ...settings } = body;
   return {

@@ -138,7 +138,7 @@ const TOOLS = [
     name: 'repost',
     description: [
       `Reposts someone else's post on @VectorBench (X's plain repost, no words of ours). Goes out at once. Up to ${DAILY_REPOSTS} a UTC day, apart from the post limit.`,
-      "For a lab's own launch post of a model we rank or could rank (then post ours with the SVG), or a post that features VectorBench or our SVGs. Never our own posts, rumours, politics, or the same post twice.",
+      "For a lab's own launch post of a model we rank or could rank (then post ours with the SVG), or a post that features VectorBench or our SVGs. Never our own posts, rumors, politics, or the same post twice.",
     ].join(' '),
     inputSchema: {
       type: 'object',

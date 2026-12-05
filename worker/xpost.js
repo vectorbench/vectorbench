@@ -1,4 +1,4 @@
-// X posts as the source of a drawing: recognising a post link, and reading
+// X posts as the source of a drawing: recognizing a post link, and reading
 // the post's words and author from X's public embed endpoint. That endpoint
 // needs no key, and gives no counts or media: enough for a card that names
 // the author and links back, with X's own pages doing the liking and

@@ -1,6 +1,6 @@
 {
   "name": "vectorbench",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Draw VectorBench's SVG prompts with your own model, in the same sandbox as the benchmark at vectorbench.ai",
   "homepage": "https://vectorbench.ai",
   "repository": {

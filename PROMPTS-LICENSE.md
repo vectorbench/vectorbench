@@ -1,7 +1,7 @@
-# Licence for the prompt texts
+# License for the prompt texts
 
 The prompt texts in `bench.config.mjs` are licensed under the Creative
-Commons Attribution 4.0 International licence (CC BY 4.0):
+Commons Attribution 4.0 International license (CC BY 4.0):
 https://creativecommons.org/licenses/by/4.0/
 
 The full legal code is at

@@ -139,7 +139,7 @@ function makeBeam(g, direction, emit) {
       uniform vec4 uSpin;
       uniform float uSpinRate;
       varying float vAlong;
-      varying float vAcross; // CSS pixels from the centre line
+      varying float vAcross; // CSS pixels from the center line
       varying float vCone; // the cone's half-width here, CSS pixels
       ${RIBBON}
       // Where the beam pointed when the light now s along it left the star.
@@ -245,8 +245,8 @@ function makeFunnels(g, emit, tier) {
         vec2 px = (clip.xy / clip.w * 0.5 + 0.5) * uViewport;
         float d = length(px - uPointer.xy) / uPointer.z;
         float lit = 1.0 + 1.5 * max(uPointer.w * exp(-d * d), uReveal) + 0.08 * uFlare;
-        vec3 colour = mix(mix(AZURE, ICE, 0.5 + 0.5 * u), WHITE, heat);
-        vLight = colour * (${LIGHT.funnel} * feed * rise * lit * (0.12 + 2.4 * heat) * (0.45 + 0.55 * knots));
+        vec3 color = mix(mix(AZURE, ICE, 0.5 + 0.5 * u), WHITE, heat);
+        vLight = color * (${LIGHT.funnel} * feed * rise * lit * (0.12 + 2.4 * heat) * (0.45 + 0.55 * knots));
       }
     `,
     fragment: /* glsl */ `
@@ -387,8 +387,8 @@ function makeFieldLines(g, emit, tier) {
         float flow = pow(0.5 + 0.5 * sin(6.2831853 * (u * (0.8 + 0.55 * L) - uTime * 0.7 + aLine.w * 7.0)), 4.0);
         // Where the lines crowd together at the pole they fade, so the pole is not a blot.
         float ends = smoothstep(0.02, 0.12, u) * (1.0 - 0.6 * smoothstep(0.8, 1.0, u));
-        vec3 colour = mix(mix(ICE, WHITE, 0.5), mix(ICE, AZURE, 0.45), smoothstep(0.05, 0.5, u));
-        vLight = colour * (${LIGHT.loop} * aLine.z * lit * ends * (0.3 + 0.7 * flow));
+        vec3 color = mix(mix(ICE, WHITE, 0.5), mix(ICE, AZURE, 0.45), smoothstep(0.05, 0.5, u));
+        vLight = color * (${LIGHT.loop} * aLine.z * lit * ends * (0.3 + 0.7 * flow));
       }
     `,
     fragment: /* glsl */ `
@@ -473,8 +473,8 @@ function makeClumps(g, emit) {
         vAcross = position.y;
         // Hotter (whiter) the closer it has come to the star.
         float r = length(p.xyz);
-        vec3 colour = mix(mix(AZURE, ICE, 0.6), WHITE, 1.0 / (1.0 + r * r * 4.0));
-        vLight = colour * (${LIGHT.clump} * 0.4 * p.w * fade * (1.0 + 2.0 / (1.0 + r * 3.0)));
+        vec3 color = mix(mix(AZURE, ICE, 0.6), WHITE, 1.0 / (1.0 + r * r * 4.0));
+        vLight = color * (${LIGHT.clump} * 0.4 * p.w * fade * (1.0 + 2.0 / (1.0 + r * 3.0)));
       }
     `,
     fragment: /* glsl */ `

@@ -47,22 +47,26 @@ const identity = (side) => `
           <button class="quiet-button identity-share" type="button" data-share="${side}">Share</button>
         </div>`;
 
-// One criterion the pair can be judged on, besides the vote: A, B or even.
-// Optional, and open before the vote as well as after (src/arena.js).
-const judgePick = (id, value, label) =>
-  `<label><input type="radio" name="judge-${id}" value="${value}" disabled><span class="mark">${label}</span></label>`;
+// One criterion the pair can be judged on, besides the vote: A on its left,
+// B on its right, what is being asked between them. Optional, and open before
+// the vote as well as after; a line goes once it is answered, and one left
+// alone says neither is better (src/arena.js).
+const judgePick = (c, value, letter) =>
+  `<button class="judge-pick" type="button" value="${value}" aria-label="${letter} is better: ${html(c.name)}" disabled><span class="mark">${letter}</span></button>`;
 
 const judgeRow = (c) => `
-            <div class="judge-row" role="radiogroup" aria-labelledby="judge-${c.id}" aria-describedby="judge-${c.id}-hint" data-criterion="${c.id}"${c.when ? ` data-when="${c.when}" hidden` : ''}>
+            <div class="judge-row" role="group" aria-labelledby="judge-${c.id}" aria-describedby="judge-${c.id}-hint" data-criterion="${c.id}"${c.when ? ` data-when="${c.when}" hidden` : ''}>
+              ${judgePick(c, 'left', 'A')}
               <p class="judge-what"><span class="judge-name" id="judge-${c.id}">${html(c.name)}</span><span class="judge-hint" id="judge-${c.id}-hint">${html(c.hint)}</span></p>
-              <span class="choices judge-picks">${judgePick(c.id, 'left', 'A')}${judgePick(c.id, 'tie', 'Even')}${judgePick(c.id, 'right', 'B')}</span>
+              ${judgePick(c, 'right', 'B')}
             </div>`;
 
 const judge = () => `
         <section class="judge" id="judge" aria-labelledby="judge-title">
           <header class="judge-head">
             <h2 class="judge-title" id="judge-title">Which is better at each?</h2>
-            <p class="judge-note" id="judge-note">Optional. Pick any you have a view on, before or after you vote.</p>
+            <p class="judge-note" id="judge-note" aria-live="polite">Optional.</p>
+            <button class="judge-undo" id="judge-undo" type="button" hidden>Start over</button>
           </header>
           <div class="judge-rows">${criteria.map(judgeRow).join('')}
           </div>
@@ -375,11 +379,11 @@ done`)}</pre>
       <p>When the SVGs themselves are replaced, the ratings start again from the votes on the new ones, once those reach 1,000 with at least 100 for every model. Until then the older votes still count, and they stay on record either way.</p>
 
       <h2 id="criteria">Judging by criterion</h2>
-      <p>Under each pair you can also say which SVG is better at one thing at a time, or that they’re even. It’s optional, you can do it before or after you vote, and it never changes your vote or the ratings. The leaderboard’s second chart is drawn from these answers alone: for each model, how often its SVG was called the better one on each criterion, an even call counting as half. A model is placed on a criterion once it has 20 judgments there.</p>
+      <p>Under each pair you can also say which SVG is better at one thing at a time. It’s optional, you can do it before or after you vote, and it never changes your vote or the ratings. Skip any where neither is better: an answer you don’t give isn’t counted for either side. The leaderboard’s second chart is drawn from these answers alone: for each model, how often its SVG was called the better one on each criterion. A model is placed on a criterion once it has 20 judgments there.</p>
       <ul>
 ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hint)}${c.when === 'animated' ? ' Asked only when at least one of the two SVGs moves.' : ''}</li>`).join('\n')}
       </ul>
-      <p>They follow what the request tells every model wins votes, split where the sandbox gives a model a separate way to get it right: real measurements and 3D modelling for accuracy, generated repetition for detail, computed shading and perceptual colour, a close-up check for a clean finish, and a look at several moments of an animation for motion.</p>
+      <p>They follow what the request tells every model wins votes, split where the sandbox gives a model a separate way to get it right: real measurements and 3D modeling for accuracy, generated repetition for detail, computed shading and perceptual color, a close-up check for a clean finish, and a look at several moments of an animation for motion.</p>
 
       <h2>The interval and the rank</h2>
       <p>Each rating comes with a 95% interval, drawn as a beam on the leaderboard. We get it by refitting the ratings on ${BOOTSTRAP_ROUNDS.toLocaleString('en-US')} resampled copies of the votes and seeing how far each rating moves. A short beam means the votes agree; a long one means we need more of them.</p>
@@ -393,7 +397,7 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
       <h3 id="tools">Generating with tools</h3>
       <p>Since 17 November 2026 every SVG is generated with tools instead of in one reply. Each model works in its own Linux sandbox with no network, through one tool, bash. It can render its SVG exactly as voters will see it and look at the picture, zoom in on any part, set versions side by side, write code that models the subject and generates the shapes, and change the file as often as it likes, all within the same budget for every model: ${toolLimits.replies} replies and ${toolLimits.minutes} minutes. The file it hands in is its entry, and it has to be under 200 KB and pass the same checks as any SVG on the site. Each model gets one run per prompt.</p>
       <p>Before that, prompts added from 16 November 2026 on were asked with one plain request and the first answer was kept. Those SVGs are retired; in a matchup both SVGs were always made the same way.</p>
-      <p>On 18 November 2026 the harness went to version 2. The request now asks each model to build its SVG with code wherever code does better than hand-written markup: the subject’s real structure, repeated detail, organic form, light and lettering. It also welcomes animation where the subject has motion of its own, as SVG animation that plays in the &lt;img&gt; tag, and a new command shows an animated SVG at several moments. The sandbox gained libraries for 3D solids, noise, boolean operations on curves and perceptual colour, open-licence typefaces to outline lettering in, the SVGO minifier, and commands to zoom in on an SVG, compare versions, see where its bytes go and shrink it. The budget went from 30 replies to 40. SVGs made before then were made with version 1, and every SVG’s log records the harness version, the sandbox image and the exact request it was sent.</p>
+      <p>On 18 November 2026 the harness went to version 2. The request now asks each model to build its SVG with code wherever code does better than hand-written markup: the subject’s real structure, repeated detail, organic form, light and lettering. It also welcomes animation where the subject has motion of its own, as SVG animation that plays in the &lt;img&gt; tag, and a new command shows an animated SVG at several moments. The sandbox gained libraries for 3D solids, noise, boolean operations on curves and perceptual color, open-license typefaces to outline lettering in, the SVGO minifier, and commands to zoom in on an SVG, compare versions, see where its bytes go and shrink it. The budget went from 30 replies to 40. SVGs made before then were made with version 1, and every SVG’s log records the harness version, the sandbox image and the exact request it was sent.</p>
       <p>Later the same day, after test runs, it went to version 3. The sandbox gained vb3d, a module that renders 3D models as shaded SVG with hidden surfaces removed and cast shadows, OpenCV, and a one-page guide in the working folder. The request now asks for the real thing’s measurements in the code, for the thing itself rather than a diagram of it (no arrows, axis lines or callouts unless the subject calls for them), for the subject before the setting, and for a close check of every part before handing in. On 29 November 2026 every Claude model and GPT-6.2 Sol had all their SVGs remade with version 3. The other OpenAI models are being remade the same way as subscription use allows, each SVG replacing the old one as it’s done. Our Gemini SVGs are version 1.</p>
       <h3 id="request">The request</h3>
       <p>Generating with tools, this is the whole of what each model is sent as its first message, with the prompt in place of the brackets:</p>
@@ -477,7 +481,7 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
 
       <h2 id="gets">What a sponsor gets</h2>
       <ul>
-        <li>Its name and link under <a href="/leaderboard">the leaderboard</a>, labelled “Sponsor”.</li>
+        <li>Its name and link under <a href="/leaderboard">the leaderboard</a>, labeled “Sponsor”.</li>
         <li>Its name and link on this page, and in the README of the open-source repository.</li>
         <li>A credit in the weekly results post from <a href="${site.social.x}" rel="noopener">@VectorBench</a> on X.</li>
         <li>A place under “Who has paid” on <a href="/independence#paid">the independence page</a>, for as long as the site is up.</li>
@@ -512,7 +516,7 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
   },
 
   // Who may pay and what for, who has, and what is open. The rule is the
-  // owner's: money buys work or a labelled placement, never position. The
+  // owner's: money buys work or a labeled placement, never position. The
   // names under "Who has paid" and the links under "What’s open" come from
   // site.config.mjs, so a new sponsor or a published dataset is a config
   // change.
@@ -536,7 +540,7 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
 
       <h2 id="who">Who may pay, and for what</h2>
       <h3>Sponsors</h3>
-      <p>A company can sponsor VectorBench and be named for it. A sponsor is labelled as one wherever it appears. A lab whose model is on the leaderboard can’t be a sponsor. <a href="/sponsors">What a sponsor gets, and what it costs</a></p>
+      <p>A company can sponsor VectorBench and be named for it. A sponsor is labeled as one wherever it appears. A lab whose model is on the leaderboard can’t be a sponsor. <a href="/sponsors">What a sponsor gets, and what it costs</a></p>
       <h3>Credits from labs</h3>
       <p>A lab can give us credits for its own API, so its models can be run. Credits pay for SVGs and nothing else: the same request, the same sandbox and the same budget as every other model. A lab that gives credits is named below.</p>
       <h3 id="tests">Tests before a release</h3>
@@ -565,7 +569,7 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
       <p>A ranking you can’t check is only a claim. These are, or are about to be, open to anyone:</p>
       <ul>
         <li><strong>The request.</strong> Every word a model is sent is on <a href="/method#request">the method page</a>. The prompts are under CC BY 4.0.</li>
-        <li><strong>The code.</strong> The site, the rating fit and the sandbox the models work in, under the Apache 2.0 licence.${where(open.code, 'The repository')}</li>
+        <li><strong>The code.</strong> The site, the rating fit and the sandbox the models work in, under the Apache 2.0 license.${where(open.code, 'The repository')}</li>
         <li><strong>The SVGs.</strong> Every SVG we made ourselves for the public prompts, as the model handed it in, dedicated to the public domain under CC0. An SVG someone else made is included only if they asked for that.${where(open.drawings, 'The SVG dataset')}</li>
         <li><strong>The votes.</strong> Published every month, a month behind, under CC BY 4.0: for each vote the two SVGs, the answer, the day and how long it took. Network data is never included, and each release replaces the voter IDs with new ones, so two releases can’t be joined to follow one voter.${where(open.votes, 'The votes dataset')}</li>
       </ul>

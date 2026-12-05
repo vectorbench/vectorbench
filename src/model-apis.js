@@ -14,12 +14,12 @@
 export class ProviderError extends Error {
   /**
    * `fatal`: nothing sent to this provider will work until something is fixed (key, credit).
-   * `cancelled`: the person asking gave up; nothing went wrong.
+   * `canceled`: the person asking gave up; nothing went wrong.
    */
-  constructor(message, { fatal = false, cancelled = false } = {}) {
+  constructor(message, { fatal = false, canceled = false } = {}) {
     super(message);
     this.fatal = fatal;
-    this.cancelled = cancelled;
+    this.canceled = canceled;
   }
 }
 
@@ -30,14 +30,14 @@ export const RETRIES = 4;
 // getting on every `timing.pollMs`.
 export const timing = { pollMs: 10_000, giveUpMs: 90 * 60 * 1000, requestMs: 5 * 60 * 1000 };
 
-const cancelled = () => new ProviderError('Cancelled.', { cancelled: true });
+const canceled = () => new ProviderError('Canceled.', { canceled: true });
 
 function sleep(ms, signal) {
   return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(cancelled());
+    if (signal?.aborted) return reject(canceled());
     const stop = () => {
       clearTimeout(timer);
-      reject(cancelled());
+      reject(canceled());
     };
     const timer = setTimeout(() => {
       signal?.removeEventListener('abort', stop);
@@ -80,7 +80,7 @@ async function request(method, url, headers, body, { declined = () => false, sig
         signal: limits.length > 1 ? AbortSignal.any(limits) : limits[0],
       });
     } catch (error) {
-      if (signal?.aborted) throw cancelled();
+      if (signal?.aborted) throw canceled();
       if (attempt < retries) {
         await sleep(2000 * 2 ** attempt, signal);
         continue;
@@ -153,7 +153,7 @@ async function eachEvent(response, url, signal, handle) {
     for await (const event of events(response)) handle(event);
   } catch (error) {
     if (error instanceof ProviderError) throw error;
-    if (signal?.aborted) throw cancelled();
+    if (signal?.aborted) throw canceled();
     throw new ProviderError(`the connection to ${new URL(url).host} dropped before the answer finished (${error.name})`);
   }
 }
@@ -184,7 +184,7 @@ async function background(first, { at, headers, running, what, signal, onStatus,
   try {
     if (running(data)) data = await waitFor(() => sendJson('GET', at, headers, undefined, { signal, retries, declined }), running, what, { signal, onStatus });
   } catch (error) {
-    if (error.cancelled) sendJson('POST', `${at}/cancel`, headers, undefined, { retries: 0 }).catch(() => {});
+    if (error.canceled) sendJson('POST', `${at}/cancel`, headers, undefined, { retries: 0 }).catch(() => {});
     throw error;
   }
   await sendJson('DELETE', at, headers, undefined, { retries, declined }).catch(() => {});

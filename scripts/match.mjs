@@ -7,14 +7,14 @@
 // export at different sizes and on different backgrounds, and some post a
 // screenshot with the drawing somewhere inside it. So the check first finds
 // where the drawing sits in the picture, then asks one strict question of
-// the two aligned images: is any region a different colour? A recoloured,
+// the two aligned images: is any region a different color? A recolored,
 // moved, added or removed shape shows up as a changed region; compression
 // noise and soft edges don't. PASS was set by measuring the fixture drawings
 // (see test/match.test.mjs for the cases it has to tell apart).
 
 import { chromium } from 'playwright-core';
 
-// changed: the most of the picture, as a fraction, that may differ in colour.
+// changed: the most of the picture, as a fraction, that may differ in color.
 // structure: the least the two may agree in overall structure (SSIM).
 export const PASS = { changed: 0.002, structure: 0.8 };
 
@@ -95,7 +95,7 @@ async function compareInPage({ svg, pictures }) {
     return out;
   }
 
-  /** Share of pixels in `a` with no similar-coloured pixel within `reach` of the same spot in `b`. */
+  /** Share of pixels in `a` with no similar-colored pixel within `reach` of the same spot in `b`. */
   function unmatched(a, b, w, h, reach) {
     let count = 0;
     for (let y = 0; y < h; y++) {
@@ -156,7 +156,7 @@ async function compareInPage({ svg, pictures }) {
       c.getContext('2d').drawImage(picture, 0, 0, 1, 1, 0, 0, 1, 1);
       return pixels(c);
     })();
-    // A drawing with no background of its own was posted on some colour.
+    // A drawing with no background of its own was posted on some color.
     const backdrops = ['#fff', '#000', `rgb(${corner[0]},${corner[1]},${corner[2]})`];
 
     /* 1. Where is the drawing in the picture? Usually it IS the picture; in a

@@ -3,7 +3,7 @@
 //   loading -> ready -> sending -> revealed -> loading ...
 //   and empty / finished / failed when there is nothing to deal.
 // Under the answers, the pair can also be judged one criterion at a time
-// (A, B or even). That is optional and open before the vote as well as after.
+// (A or B; a line left alone says neither). That is optional and open before the vote as well as after.
 
 import { ApiError, api } from './api.js';
 import { earnPass } from './check.js';
@@ -55,9 +55,11 @@ export function mountArena() {
   const judge = document.getElementById('judge');
   const judgeNote = document.getElementById('judge-note');
   const judgeRows = [...judge.querySelectorAll('.judge-row')];
-  const judgeRadios = [...judge.querySelectorAll('input')];
+  const judgeButtons = [...judge.querySelectorAll('.judge-pick')];
+  const judgeUndo = document.getElementById('judge-undo');
   const JUDGE_NOTE = judgeNote.textContent;
-  let picks = {}; // criterion -> 'left' | 'right' | 'tie', for the pair on screen
+  let picks = {}; // criterion -> 'left' | 'right', for the pair on screen
+  let offered = []; // the criteria this pair can be judged on
   let stored = {}; // the picks the server has for it
   let judged = null; // the matchup those belong to, once its vote is in
   let saving = 0;
@@ -76,7 +78,7 @@ export function mountArena() {
     ballot.hidden = !['loading', 'ready', 'sending'].includes(value);
     after.hidden = value !== 'revealed';
     judge.hidden = !['loading', 'ready', 'sending', 'revealed'].includes(value);
-    for (const radio of judgeRadios) radio.disabled = !['ready', 'revealed'].includes(value);
+    for (const button of judgeButtons) button.disabled = !['ready', 'revealed'].includes(value);
     if (['empty', 'finished', 'failed'].includes(value)) unfit();
   }
 
@@ -93,17 +95,23 @@ export function mountArena() {
 
   /* Judging by criterion --------------------------------------------------- */
 
-  /** A new pair: nothing picked, and only the criteria it can be judged on. */
-  function resetJudge(criteria = []) {
+  /** Every criterion the pair can be judged on is back on the page, unanswered. */
+  function openJudge() {
     picks = {};
-    stored = {};
-    judged = null;
-    for (const radio of judgeRadios) radio.checked = false;
     for (const row of judgeRows) {
       delete row.dataset.pick;
-      row.hidden = !criteria.includes(row.dataset.criterion);
+      row.hidden = !offered.includes(row.dataset.criterion);
     }
+    judgeUndo.hidden = true;
     judgeNote.textContent = JUDGE_NOTE;
+  }
+
+  /** A new pair: nothing picked, and only the criteria it can be judged on. */
+  function resetJudge(criteria = []) {
+    offered = criteria;
+    stored = {};
+    judged = null;
+    openJudge();
   }
 
   /** What has changed since the server last heard: a pick taken back goes as null. */
@@ -130,29 +138,37 @@ export function mountArena() {
     }
   }
 
-  let byPointer = false; // whether the pick under way is a click or tap, not a key
-  judge.addEventListener('pointerdown', () => (byPointer = true));
-  judge.addEventListener('keydown', () => (byPointer = false));
+  const GONE_MS = 200; // how long an answered line takes to fade (src/styles.css)
+  const saveSoon = () => {
+    if (!judged) return;
+    clearTimeout(saving);
+    saving = setTimeout(saveJudge, 500);
+  };
+  judgeUndo.addEventListener('click', () => {
+    openJudge();
+    saveSoon(); // answers already sent are taken back
+  });
   judge.addEventListener('click', (event) => {
-    const radio = event.target.closest?.('input');
-    if (!radio) return;
-    const row = radio.closest('.judge-row');
-    const id = row.dataset.criterion;
-    // Picking the same answer again takes it back.
-    if (picks[id] === radio.value) {
-      radio.checked = false;
-      delete picks[id];
-      delete row.dataset.pick;
-    } else {
-      picks[id] = radio.value;
-      row.dataset.pick = radio.value;
-    }
-    // After a click the arrow keys go back to voting; a keyboard pick keeps its place.
-    if (byPointer) radio.blur();
-    if (judged) {
-      clearTimeout(saving);
-      saving = setTimeout(saveJudge, 500);
-    }
+    const button = event.target.closest?.('.judge-pick');
+    if (!button || button.disabled) return;
+    const row = button.closest('.judge-row');
+    if (row.dataset.pick) return;
+    picks[row.dataset.criterion] = button.value;
+    row.dataset.pick = button.value;
+    // An answered line goes, and the ones still open close up behind it.
+    setTimeout(() => {
+      if (row.dataset.pick) row.hidden = true;
+    }, GONE_MS);
+    judgeUndo.hidden = false;
+    const open = judgeRows.filter((r) => !r.hidden && !r.dataset.pick);
+    const count = Object.keys(picks).length;
+    judgeNote.textContent = `${open.length ? `${count} answered` : 'All answered'}${judged ? '.' : '. They go in with your vote.'}`;
+    // A keyboard pick moves on to the next line; after a click the keys go back to voting.
+    if (event.detail === 0) {
+      const after = open.find((r) => judgeRows.indexOf(r) > judgeRows.indexOf(row)) ?? open[0];
+      (after?.querySelector(`.judge-pick[value="${button.value}"]`) ?? judgeUndo).focus();
+    } else button.blur();
+    saveSoon();
   });
   addEventListener('pagehide', () => saveJudge({ leaving: true }));
 
@@ -483,8 +499,8 @@ export function mountArena() {
   document.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-    // In a criterion's radio buttons the arrows and Space are theirs; the letter keys still vote.
-    const radio = event.target.closest?.('.judge input');
+    // On a criterion's buttons Enter and Space are theirs; the letter keys still vote.
+    const radio = event.target.closest?.('.judge button');
     if (radio ? key.length > 1 || key === ' ' : event.target.closest?.('input, textarea, select')) return;
 
     if (loupe.open) {

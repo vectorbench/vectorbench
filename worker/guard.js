@@ -32,7 +32,7 @@ function groupsOf(text) {
  * For IPv6 it is the /64: one home or phone line is handed a whole /64, so
  * counting single addresses would let one machine be 18 quintillion visitors.
  *
- * `network` is the neighbourhood (IPv4 /24, IPv6 /48), kept with each vote
+ * `network` is the neighborhood (IPv4 /24, IPv6 /48), kept with each vote
  * so `npm run arena -- audit` can see a burst spread over nearby addresses.
  */
 export function addressKeys(ip) {

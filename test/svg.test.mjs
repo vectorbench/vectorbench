@@ -360,7 +360,7 @@ test('passes what models ordinarily put in a drawing', () => {
 <!-- A fox & a moon -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" viewBox="0 0 400 300" width="400" height="300" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="t d">
   <title id="t">Fox &amp; moon</title>
-  <desc id="d">A cheerful expression (calm) on a fox: its behavior is &lt;sleepy&gt;. Position = centre.</desc>
+  <desc id="d">A cheerful expression (calm) on a fox: its behavior is &lt;sleepy&gt;. Position = center.</desc>
   <metadata>made by a model</metadata>
   <!-- Sky & stars: gradients -->
   <defs>

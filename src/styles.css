@@ -8,7 +8,7 @@
   --flare: #f6f9ff;
   --paper: #ffffff;
   --warn: #ffb4a2;
-  /* Hairlines and hover fills are the beam colour thinned out, not a grey. */
+  /* Hairlines and hover fills are the beam color thinned out, not a gray. */
   --line: rgb(169 200 255 / 0.2);
   --wash: rgb(169 200 255 / 0.08);
   --gutter: clamp(1.25rem, 5.5vw, 5rem);
@@ -92,7 +92,7 @@ body {
 
 /* The disc can be stirred and dropped onto, the star clicked, the sky dragged
    to orbit and scrolled to zoom (src/pulsar.js); text and controls keep their
-   usual pointer behaviour.
+   usual pointer behavior.
    Where the page has nothing to scroll, a touch drag is all the scene's. */
 .can-orbit body {
   cursor: grab;
@@ -758,7 +758,7 @@ a.credit-who:hover {
 }
 
 /* The answers, under the plates. Each pick sits under its own drawing and
-   the two that favour neither sit centred beneath; where the plates are
+   the two that favor neither sit centered beneath; where the plates are
    wide enough, all four share one row with the even pair in the middle.
    Skip goes last, since it isn't an answer. */
 .ballot {
@@ -906,9 +906,10 @@ a.credit-who:hover {
   cursor: default;
 }
 
-/* Judging by criterion, under the answers: one line per criterion, with the
-   same three stars each time (A, even, B). It is optional, so it is quieter
-   than the vote and sits below it; a line with an answer lights up. */
+/* Judging by criterion, under the answers: one line per criterion, A at its
+   left end and B at its right, as the two SVGs sit above, with what is being
+   asked between them. It is optional, so it is quieter than the vote; a line
+   that has its answer fades out and the rest close up. */
 .judge {
   grid-area: judge;
   min-width: 0;
@@ -942,71 +943,148 @@ a.credit-who:hover {
   font-size: 0.875rem;
 }
 
+.judge-undo {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dust);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.1875rem;
+  cursor: pointer;
+}
+
+.judge-undo:hover {
+  color: var(--ink);
+}
+
+.judge-undo[hidden] {
+  display: none;
+}
+
 .judge-rows {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
-  column-gap: var(--gap);
 }
 
 .judge-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 1rem;
-  padding: 0.375rem 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: stretch;
   border-bottom: 1px solid var(--line);
+  transition: opacity 0.2s ease;
 }
 
 .judge-row[hidden] {
   display: none;
 }
 
+.judge-row[data-pick] {
+  opacity: 0;
+}
+
 .judge-what {
   display: grid;
+  align-content: center;
+  justify-items: center;
   margin: 0;
+  padding: 0.75rem 1rem;
+  text-align: center;
 }
 
 .judge-name {
-  color: var(--dust);
-  font-size: 0.9375rem;
+  font-size: 1.125rem;
   font-stretch: 108%;
   font-weight: 520;
-  transition: color 0.2s ease;
-}
-
-.judge-row:is(:hover, :focus-within, [data-pick]) .judge-name {
-  color: var(--ink);
 }
 
 .judge-hint {
+  max-width: 60ch;
+  margin-top: 0.125rem;
   color: var(--dust);
-  font-size: 0.75rem;
-  line-height: 1.35;
-  text-wrap: pretty;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-wrap: balance;
 }
 
-.judge-picks {
-  flex-wrap: nowrap;
-  gap: 0 1.125rem;
+/* The two answers: a letter and the site's star, the star on the side of the
+   question, in a box as tall as its line, so it is easy to hit. */
+.judge-pick {
+  display: grid;
+  place-items: center;
+  min-width: 6rem;
+  margin: 0.5rem 0;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
 }
 
-.judge-picks .mark {
-  gap: 0.4375rem;
-  font-size: 0.9375rem;
+.judge-pick:hover:not(:disabled) {
+  border-color: rgb(238 242 250 / 0.4);
 }
 
-.judge-picks input:disabled + .mark {
-  opacity: 0.4;
+.judge-pick .mark {
+  gap: 0.625rem;
+  font-size: 1.625rem;
+  font-stretch: 112%;
+  font-weight: 540;
 }
 
-.judge-picks label:has(input:disabled) {
+.judge-pick[value='left'] .mark {
+  flex-direction: row-reverse;
+}
+
+.judge-pick .mark::before {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.judge-pick:is(:hover, :focus-visible):not(:disabled) .mark,
+.judge-row[data-pick='left'] .judge-pick[value='left'] .mark,
+.judge-row[data-pick='right'] .judge-pick[value='right'] .mark {
+  color: var(--ink);
+}
+
+.judge-pick:is(:hover, :focus-visible):not(:disabled) .mark::before,
+.judge-row[data-pick='left'] .judge-pick[value='left'] .mark::before,
+.judge-row[data-pick='right'] .judge-pick[value='right'] .mark::before {
+  background: var(--flare);
+  scale: 1;
+}
+
+.judge-pick:focus-visible {
+  outline: 2px solid var(--beam);
+  outline-offset: -2px;
+}
+
+.judge-pick:disabled {
   cursor: default;
 }
 
-/* The star takes the colour of the answer it stands for: the two picks are
-   lit, an even call is the green of "both good". */
-.judge-picks input[value='tie']:checked + .mark::before {
-  background: var(--good);
+.judge-pick:disabled .mark {
+  opacity: 0.4;
+}
+
+@media (max-width: 32rem) {
+  .judge-pick {
+    min-width: 4rem;
+    padding: 0 0.5rem;
+  }
+
+  .judge-what {
+    padding: 0.75rem 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .judge-row {
+    transition: none;
+  }
 }
 
 /* After a vote: the next matchup, where the answers were. */
@@ -1116,7 +1194,7 @@ a.credit-who:hover {
 .check {
   display: flex;
   justify-content: center;
-  /* Centred under the drawings, not the window. */
+  /* Centered under the drawings, not the window. */
   width: min(100%, 2 * var(--plate) + var(--gap));
   margin: 0.875rem 0 0;
 }
@@ -1193,7 +1271,7 @@ a.credit-who:hover {
    stay underneath. Each drawing keeps its own shape, so the paper sits only
    behind the drawing and a wide one isn't boxed into a square with white
    bands. Each gets the same box, half the width by the room's height, and
-   the pair, prompt and answers are centred in the window. */
+   the pair, prompt and answers are centered in the window. */
 @media (min-width: 761px) {
   /* The stage is at least wide enough for the answers to sit in one line,
      so small drawings don't stack them into a taller grid. */
@@ -1550,7 +1628,7 @@ td.col-span {
   text-wrap: pretty;
 }
 
-/* Who sponsors the site, under the leaderboard: always labelled. */
+/* Who sponsors the site, under the leaderboard: always labeled. */
 .sponsor-line {
   max-width: 44em;
   margin: 1.25rem 0 0;
@@ -1942,7 +2020,7 @@ td.col-span {
   margin: 0 0 4rem;
 }
 
-/* Which models are drawn: each a switch in its own colour. One left out
+/* Which models are drawn: each a switch in its own color. One left out
    keeps its name and loses its light. */
 .crit-legend {
   display: flex;

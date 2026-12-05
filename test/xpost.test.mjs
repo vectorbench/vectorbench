@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PostError, fetchPost, parsePostUrl, readEmbed } from '../worker/xpost.js';
 
-test('recognises post links and nothing else', () => {
+test('recognizes post links and nothing else', () => {
   assert.deepEqual(parsePostUrl('https://x.com/jack/status/20'), { handle: 'jack', id: '20', url: 'https://x.com/jack/status/20' });
   assert.equal(parsePostUrl(' https://twitter.com/Some_One/status/1790000000000000000?s=20 ').url, 'https://x.com/Some_One/status/1790000000000000000');
   assert.equal(parsePostUrl('https://mobile.twitter.com/a/statuses/5/photo/1').id, '5');

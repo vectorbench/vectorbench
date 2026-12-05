@@ -12,7 +12,7 @@
 // own. The map also keeps how much dust is in front of each point of the
 // sky, for the stars to read.
 //
-// The stars. Tens of thousands of points coloured by their temperature (as a
+// The stars. Tens of thousands of points colored by their temperature (as a
 // camera records it: pale, mostly white, pale yellow and pale orange, the few
 // hot blue-white ones over-represented among the brightest), very many faint
 // and few bright, crowded toward the galaxy's plane. Behind dust they are
@@ -34,7 +34,7 @@ const LIGHT = lights({
 const SKY_PEAK = 2; // the map stores √(light / this)
 const DUST_PEAK = 5; // and the dust's optical depth / this
 
-// A direction in the sky, from how far right of the resting view's centre it
+// A direction in the sky, from how far right of the resting view's center it
 // is and how far up, in degrees.
 const skyward = (right, up) => [
   Math.sin(right * DEG) * Math.cos(up * DEG),
@@ -249,7 +249,7 @@ function makeSky(g, emit, tier, rand) {
         p += dot(p, p.yx + 33.33);
         return fract((p.x + p.y) * p.x);
       }
-      // The colour of light scattered by dust, by how bright it is: deep
+      // The color of light scattered by dust, by how bright it is: deep
       // blue where faint, paler as it brightens, white at the brightest.
       vec3 tint(float level) {
         vec3 c = mix(COBALT, AZURE, smoothstep(0.03, 0.3, level));
@@ -424,7 +424,7 @@ function makeSky(g, emit, tier, rand) {
 
 // --- Stars -------------------------------------------------------------------
 
-// The colour of a black body at temperature t (kelvin) in linear sRGB: its
+// The color of a black body at temperature t (kelvin) in linear sRGB: its
 // light weighed by the eye's three responses (the CIE 1931 curves, as fitted
 // by Wyman, Sloan and Shirley).
 const lobe = (x, mu, below, above) => Math.exp(-0.5 * ((x - mu) / (x < mu ? below : above)) ** 2);
@@ -443,26 +443,26 @@ function blackbody(t) {
 
 // What a camera records of a star at each temperature from 2,800 K to
 // 30,000 K: balanced so that one a little hotter than the sun is white, as
-// bright to the eye whatever its colour, and paler than the light itself.
+// bright to the eye whatever its color, and paler than the light itself.
 const WHITE_AT = 6600;
-const STAR_COLOURS = (() => {
+const STAR_COLORS = (() => {
   const white = blackbody(WHITE_AT);
   return Array.from({ length: 64 }, (_, i) => {
     const t = 2800 * (30000 / 2800) ** (i / 63);
     const c = blackbody(t).map((v, k) => Math.max(v / white[k], 0));
     const y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-    // Hot stars keep a little more of their colour than cool ones.
+    // Hot stars keep a little more of their color than cool ones.
     const keep = t > WHITE_AT ? 0.62 : 0.42;
     return c.map((v) => 1 + (v / y - 1) * keep);
   });
 })();
 const STEPS_PER_E = 63 / Math.log(30000 / 2800);
-function starColour(t, out) {
+function starColor(t, out) {
   const x = Math.log(t / 2800) * STEPS_PER_E;
   const i = Math.min(Math.max(Math.floor(x), 0), 62);
   const f = Math.min(Math.max(x - i, 0), 1);
-  const a = STAR_COLOURS[i];
-  const b = STAR_COLOURS[i + 1];
+  const a = STAR_COLORS[i];
+  const b = STAR_COLORS[i + 1];
   for (let k = 0; k < 3; k++) out[k] = a[k] + (b[k] - a[k]) * f;
   return out;
 }
@@ -515,7 +515,7 @@ function makeStars(g, map, rand, tier, emit) {
   const tint = [0, 0, 0];
   let n = 0;
   const add = (x, y, z, flux, t, depth) => {
-    starColour(t, tint);
+    starColor(t, tint);
     position[n * 3] = x * 100;
     position[n * 3 + 1] = y * 100;
     position[n * 3 + 2] = z * 100;
@@ -563,14 +563,14 @@ function makeStars(g, map, rand, tier, emit) {
   // Tight clusters of hot young stars inside the clouds they formed from,
   // the brightest near the middle.
   for (const [right, up, core, stars, light] of CLUSTERS) {
-    const centre = skyward(right, up);
-    const a1 = unit(cross(centre, [0, 1, 0]));
-    const a2 = cross(centre, a1);
+    const center = skyward(right, up);
+    const a1 = unit(cross(center, [0, 1, 0]));
+    const a2 = cross(center, a1);
     for (let i = 0; i < Math.round(stars * scale); i++) {
       // Plummer's profile: a dense core and a sparse halo.
       const r = Math.min(core / Math.sqrt(Math.max(rand(), 0.02) ** (-2 / 3) - 1), core * 7) * DEG;
       const a = rand() * TAU;
-      const [x, y, z] = unit([0, 1, 2].map((k) => centre[k] + r * (Math.cos(a) * a1[k] + Math.sin(a) * a2[k])));
+      const [x, y, z] = unit([0, 1, 2].map((k) => center[k] + r * (Math.cos(a) * a1[k] + Math.sin(a) * a2[k])));
       const lead = i < (stars < 30 ? 1 : 3);
       const flux = lead ? light * (2.5 + 5 * rand()) * (1 - 0.25 * i) : Math.min(0.15 * (1 - rand()) ** -0.9, 2.4);
       const t = lead || rand() < 0.75 ? 9000 * (25000 / 9000) ** rand() : temperature(rand, flux);
@@ -668,7 +668,7 @@ function makeStars(g, map, rand, tier, emit) {
       void main() {
         float a = abs(vAt.x);
         // Diffraction spreads red a little farther than blue, and its fringes
-        // are spaced by wavelength: a hint of colour along the spike.
+        // are spaced by wavelength: a hint of color along the spike.
         vec3 reach = ${SPIKE.reach.toFixed(1)} * vec3(1.06, 1.0, 0.94);
         vec3 x = a / reach;
         vec3 along = ${SPIKE.near} / (1.0 + x * x);

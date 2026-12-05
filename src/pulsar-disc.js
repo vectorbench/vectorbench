@@ -9,7 +9,7 @@
 //   steeply close in (as the gas's own heat, about r^-2.5) and then slowly,
 //   as the star's light falling on the flared outer disc keeps it lit.
 //
-//   Colour. The temperature falls as r^-3/4: white-hot at the rim, pale ice
+//   Color. The temperature falls as r^-3/4: white-hot at the rim, pale ice
 //   and azure through the middle, cobalt and navy at the cool outer edge.
 //
 //   Turbulence. The gas is churned by its magnetic field into clumps and
@@ -99,7 +99,7 @@ export const DISC = /* glsl */ `
     return 1.0 + ovalness(a) * (cos(at) + 0.4 * cos(2.0 * at + 1.3 * log(max(a, 0.05)) + 0.8));
   }
   // Eddies the visitor has stirred into the gas: each turns what is round
-  // its centre by up to .z radians, falling off over .w. way = 1 carries gas
+  // its center by up to .z radians, falling off over .w. way = 1 carries gas
   // to where it is stirred to, -1 finds where it came from.
   uniform vec4 uStir[${STIRS}];
   vec2 stir(vec2 q, float way) {
@@ -141,8 +141,8 @@ const GAS = /* glsl */ `
   float heatAt(float r) {
     return 1.0 - ${(1 / Math.log(DISC_OUTER / MAGNETOSPHERE)).toFixed(5)} * log(max(r / RIM, 1.0));
   }
-  // The colour of gas that hot.
-  vec3 heatColour(float k) {
+  // The color of gas that hot.
+  vec3 heatColor(float k) {
     vec3 c = mix(NAVY * 2.4, COBALT, smoothstep(0.0, 0.26, k));
     c = mix(c, AZURE, smoothstep(0.24, 0.52, k));
     c = mix(c, ICE, smoothstep(0.5, 0.78, k));
@@ -155,7 +155,7 @@ const GAS = /* glsl */ `
     float r = max(length(q), RIM);
     return 1.0 + 0.25 * sqrt(RIM / r) * dot(vec2(-q.y, q.x) / r, toCam.xz);
   }
-  // The colour shift of D, on the heatAt scale.
+  // The color shift of D, on the heatAt scale.
   float dopplerHeat(float d) {
     return ${(1 / (0.75 * Math.log(DISC_OUTER / MAGNETOSPHERE))).toFixed(5)} * log(d);
   }
@@ -277,7 +277,7 @@ function makePattern(g, tier) {
 
 // Reading the pattern as the gas carries it. Two layings of it are held at
 // once, half a period apart in age, each turned back by how far its gas has
-// travelled since it was laid; one fades in as the other fades out, so the
+// traveled since it was laid; one fades in as the other fades out, so the
 // texture never winds itself up. The caller sets gTurn (angle / 2π), gLog
 // (log radius), gSpin (turns per second) and gShear (how that changes with
 // log radius).
@@ -349,7 +349,7 @@ function makeSurface(g, pattern, emit, tier) {
       #ifdef POCKET
         // A flattened glow exp(-(x² + z²)/R² - y²/H²) summed along the line
         // of sight, which has a closed form: (amount, where along the line
-        // its middle is, how sharply it is centred there).
+        // its middle is, how sharply it is centered there).
         vec3 lens_(vec3 rd, float R, float H) {
           vec3 k = vec3(1.0 / (R * R), 1.0 / (H * H), 1.0 / (R * R));
           float a = dot(rd * rd, k);
@@ -509,7 +509,7 @@ function makeSurface(g, pattern, emit, tier) {
         float heat = heatAt(r) + dopplerHeat(d) + 0.06 * (rho - 1.0) + 0.08 * sh.x;
 
         float gas = glowAt(r) * waves * structure * (1.0 - 0.3 * smoothstep(2.0, 5.0, r) + 2.2 * sh.x) * dark;
-        vec3 light = heatColour(heat) * (${LIGHT.gas} * gas * beamed);
+        vec3 light = heatColor(heat) * (${LIGHT.gas} * gas * beamed);
 
         // The rim: the disc's bright, puffed inner edge, a little brighter
         // where the tilted field leans toward the disc and lifts the gas off.
@@ -602,9 +602,9 @@ function makeTrails(g, rand, count, segments, emit) {
         float d = doppler(p.xz, normalize(uCam - p));
         vec2 sh = shock(a, phi);
         float glow = glowAt(a) * (0.2 + 3.0 * sh.x) * (1.0 - 0.7 * sh.y) * d * d * d;
-        vec3 colour = heatColour(heatAt(a) + dopplerHeat(d) + 0.12 + 0.1 * smoothstep(1.0, 3.0, aLook.x));
+        vec3 color = heatColor(heatAt(a) + dopplerHeat(d) + 0.12 + 0.1 * smoothstep(1.0, 3.0, aLook.x));
         // One that passes right in front of the lens would cross the whole frame.
-        vLight = (colour * (${LIGHT.trail} * aLook.x * glow) + STARLIGHT * (0.5 * starlit(a) * aLook.x))
+        vLight = (color * (${LIGHT.trail} * aLook.x * glow) + STARLIGHT * (0.5 * starlit(a) * aLook.x))
                * smoothstep(0.5, 2.5, -here.z);
       }
     `,
@@ -656,8 +656,8 @@ function makeKnots(g, rand, count, emit) {
         vec2 sh = shock(a, phi);
         // Each brightens and fades slowly as it is churned.
         float churn = 0.75 + 0.25 * sin(uTime * (0.05 + 0.1 * aLook.y) + aLook.y * 40.0);
-        vec3 colour = heatColour(heatAt(a) + dopplerHeat(d) + 0.15);
-        vLight = colour * (${LIGHT.dust} * aLook.x * churn * glowAt(a) * (0.12 + 3.0 * sh.x) * d * d * d * smoothstep(0.5, 2.5, -view.z))
+        vec3 color = heatColor(heatAt(a) + dopplerHeat(d) + 0.15);
+        vLight = color * (${LIGHT.dust} * aLook.x * churn * glowAt(a) * (0.12 + 3.0 * sh.x) * d * d * d * smoothstep(0.5, 2.5, -view.z))
                + STARLIGHT * (0.3 * starlit(a) * aLook.x);
       }
     `,
@@ -744,9 +744,9 @@ function makeHaze(g, pattern, emit, lite) {
               float across = exp(-0.5 * y * y / (h * h)) / (2.5066 * h);
               float d = doppler(flat_.xz, -rd);
               float amount = glowAt(r) * rho * d * d * d * smoothstep(RIM * 0.95, RIM * 1.35, rc) * (1.0 - smoothstep(OUTER * 0.7, OUTER, r));
-              vec3 colour = heatColour(heatAt(r) + dopplerHeat(d) + 0.05);
+              vec3 color = heatColor(heatAt(r) + dopplerHeat(d) + 0.05);
               float column = across * stride;
-              sum += clear * column * (colour * (${LIGHT.haze} * amount) + STARLIGHT * (0.25 * ${LIGHT.lit} * starlit(r) * rho));
+              sum += clear * column * (color * (${LIGHT.haze} * amount) + STARLIGHT * (0.25 * ${LIGHT.lit} * starlit(r) * rho));
               clear *= exp(-0.9 * rho * column);
             }
             t += stride;

@@ -1,4 +1,4 @@
-// Sponsors: named only inside their dates and always labelled, the founding
+// Sponsors: named only inside their dates and always labeled, the founding
 // places left on /sponsors, who has paid on /independence, and the audience
 // figures (GET /api/audience), which are totals and nothing else.
 
@@ -36,12 +36,12 @@ test('a sponsor is shown from its first day to its last, both included', () => {
   assert.deepEqual(activeSponsors(on('2027-02-14', [{ name: 'No dates' }])), []);
 });
 
-test('under the leaderboard a sponsor is labelled, linked as sponsored, and gone outside its dates', () => {
+test('under the leaderboard a sponsor is labeled, linked as sponsored, and gone outside its dates', () => {
   const before = bodies.leaderboard(on('2027-01-09'));
   assert.ok(!before.includes('sponsor-line') && !before.includes('Acme'));
 
   const one = bodies.leaderboard(on('2027-01-10'));
-  assert.ok(one.includes('<p class="sponsor-line"><span class="sponsor-label">Sponsor</span>'), 'labelled');
+  assert.ok(one.includes('<p class="sponsor-line"><span class="sponsor-label">Sponsor</span>'), 'labeled');
   assert.ok(one.includes('<a href="https://acme.example/?a=1&amp;b=2" rel="sponsored noopener">Acme &lt;Cloud&gt;</a>'), 'escaped, and marked as paid for');
   assert.ok(one.includes('data-from="2027-01-10" data-until="2027-04-09"'), 'its dates, for the page to take it down on the day');
   assert.ok(!one.includes('Bolt'));

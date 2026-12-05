@@ -87,9 +87,9 @@ export const prompts = [
   // test new models with on X, so a visitor can hold ours against the ones
   // they've seen. The Xbox 360 controller is the most common of them. Real,
   // well-known products, checkable against the real thing: the controllers'
-  // stick and button layout and the colours and symbols on their face
+  // stick and button layout and the colors and symbols on their face
   // buttons; the Game Boy's power light, screen and Start/Select; the
-  // cube's 3×3 faces, its six colours and the one solved face; the
+  // cube's 3×3 faces, its six colors and the one solved face; the
   // unicorn's single horn and its weight on two hind legs.
   { id: 'xbox-controller', text: 'An Xbox 360 controller, seen from above' },
   { id: 'playstation-controller', text: 'A PlayStation 5 DualSense controller, seen from above' },
@@ -259,16 +259,17 @@ export const models = [
 // criteria chart is drawn from. They follow "What wins votes" in the request
 // above, split where the sandbox gives a model a separate way to get it right:
 // measurements and 3D for accuracy, generated repetition for detail, computed
-// shading and perceptual colour for light and colour, `check` and `zoom` for
+// shading and perceptual color for light and color, `check` and `zoom` for
 // a clean finish, `frames` for motion.
 //
-// `id` is permanent (it is stored with each judgment). `when: 'animated'`
-// is only asked when at least one of the two SVGs moves.
+// `id` is stored with each judgment, so renaming one takes a migration (as
+// migrations/0033_criterion_color.sql did). `when: 'animated'` is only asked
+// when at least one of the two SVGs moves.
 export const criteria = [
   { id: 'request', name: 'Matches the request', short: 'Request', hint: 'Everything asked for is there and right: the subject, what it’s doing, and any number, words or arrangement.' },
   { id: 'accuracy', name: 'True to the real thing', short: 'Accuracy', hint: 'Proportions, anatomy and mechanics are right, and the parts fit together as they really do.' },
   { id: 'composition', name: 'Composition', short: 'Composition', hint: 'It fills the frame, reads at a glance, and the setting suits the subject.' },
-  { id: 'colour', name: 'Colour', short: 'Colour', hint: 'A deliberate palette that suits the subject.' },
+  { id: 'color', name: 'Color', short: 'Color', hint: 'A deliberate palette that suits the subject.' },
   { id: 'light', name: 'Light and depth', short: 'Light and depth', hint: 'Shading, shadows and highlights that make it look solid.' },
   { id: 'detail', name: 'Detail', short: 'Detail', hint: 'Fine detail and texture that hold up when you enlarge it.' },
   { id: 'finish', name: 'Clean finish', short: 'Finish', hint: 'Nothing broken: no stray shapes, gaps, bad overlaps or cut-off parts, and any lettering is readable.' },

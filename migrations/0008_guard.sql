@@ -4,7 +4,7 @@
 -- A salted hash of the network around the voter's address (IPv4 /24, IPv6
 -- /48; worker/guard.js), and the number of the operator that network belongs
 -- to. Neither identifies a person; together they show a burst of votes that
--- is spread over neighbouring addresses.
+-- is spread over neighboring addresses.
 ALTER TABLE votes ADD COLUMN net_hash TEXT;
 ALTER TABLE votes ADD COLUMN asn INTEGER;
 

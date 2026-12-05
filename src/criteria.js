@@ -104,7 +104,7 @@ export function mountCriteria() {
     const cy = radius + 40;
     const height = 2 * radius + 80;
     const { lo, hi, rings } = span(models.flatMap((m) => axes.map((a) => m.rates[a.id]).filter((r) => r !== null)));
-    // The lowest rate still stands off the centre, so outlines don't collapse into it.
+    // The lowest rate still stands off the center, so outlines don't collapse into it.
     const reach = (rate) => radius * (0.14 + 0.86 * ((rate - lo) / (hi - lo)));
     const angle = (i) => (i / axes.length) * 2 * Math.PI - Math.PI / 2;
     const at = (i, r) => [round(cx + Math.cos(angle(i)) * r), round(cy + Math.sin(angle(i)) * r)];

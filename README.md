@@ -133,10 +133,10 @@ version its drawing was made with.
   https://huggingface.co/vectorbench, each month's votes 30 days after it
   ends. The first release is due in mid-December 2026.
 
-## Licences
+## Licenses
 
 - Code: Apache License 2.0 (`LICENSE`). Third-party files keep their own
-  licences, listed in `NOTICE`.
+  licenses, listed in `NOTICE`.
 - Prompt texts: Creative Commons Attribution 4.0 (`PROMPTS-LICENSE.md`).
 - Model drawings: CC0 1.0. Please cite VectorBench when you use them.
 - The VectorBench name and logo are not licensed. If you run your own copy

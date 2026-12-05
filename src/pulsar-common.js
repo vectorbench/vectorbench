@@ -1,5 +1,5 @@
 // What every part of the pulsar shares: a few measures of the scene, its
-// colours, noise, ribbons, and the helpers that make a draw. src/pulsar.js
+// colors, noise, ribbons, and the helpers that make a draw. src/pulsar.js
 // says what the scene is and how the parts fit together.
 
 import { FULL_FRAME } from './gl.js';
@@ -19,14 +19,14 @@ export const STIRS = 6; // eddies the visitor can have stirring at once
 export const STAR_SPRITE = 5; // CSS pixels across
 export const STAR_BLUR = 0.7; // the blur's standard deviation, CSS pixels
 
-/** Light levels as GLSL literals: 1 is what the exposure turns into mid-grey (src/pulsar-lens.js). */
+/** Light levels as GLSL literals: 1 is what the exposure turns into mid-gray (src/pulsar-lens.js). */
 export const lights = (levels) => Object.fromEntries(Object.entries(levels).map(([name, value]) => [name, value.toFixed(4)]));
 
 // --- Shader pieces -----------------------------------------------------------
 
 // --- Shader pieces -----------------------------------------------------------
 
-// Every colour in the scene. Blue has green in it throughout, so that it
+// Every color in the scene. Blue has green in it throughout, so that it
 // never leans toward violet.
 export const PALETTE = /* glsl */ `
   const vec3 NAVY = vec3(0.010, 0.042, 0.33);

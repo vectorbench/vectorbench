@@ -52,7 +52,7 @@ export default {
 
   // The sponsors: { name, href, from, until, founding }, dates as YYYY-MM-DD
   // (UTC, both days included). Inside its dates a sponsor is named under the
-  // leaderboard and on /sponsors, always labelled "Sponsor"; from its first
+  // leaderboard and on /sponsors, always labeled "Sponsor"; from its first
   // day on it is also listed under "Who has paid" on /independence. A
   // founding sponsor (founding: true) takes one of the places as soon as it
   // is listed here. Never a lab with a ranked model (/independence).

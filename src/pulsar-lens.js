@@ -20,8 +20,8 @@
 // darker, about as cos^4 of the angle off axis. Half of that is kept, as a
 // corrected lens would.
 //
-// Exposure. The brightest colour channel is rolled off toward 1 (x / (1 + x))
-// and the colour is kept until it is nearly burnt out, then goes to white, as
+// Exposure. The brightest color channel is rolled off toward 1 (x / (1 + x))
+// and the color is kept until it is nearly burnt out, then goes to white, as
 // film and eyes do. The result is encoded as sRGB with a little noise to hide
 // the 8-bit steps.
 //
@@ -37,7 +37,7 @@ const GLARE_ROWS = [8, 16, 32, 64, 128, 256]; // heights of the blurred pictures
 const HALF_FOV = 20; // degrees: half the camera's vertical field of view (src/pulsar.js)
 const VIGNETTE = 0.5; // how much of the natural cos^4 falloff is kept
 
-/** Light to screen colour. Shared with the materials for the 8-bit path. */
+/** Light to screen color. Shared with the materials for the 8-bit path. */
 export const EXPOSE = /* glsl */ `
   vec3 expose(vec3 light) {
     light *= ${EXPOSURE.toFixed(3)};

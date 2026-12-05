@@ -280,7 +280,7 @@ export function createGL(canvas, { preserveDrawingBuffer = false } = {}) {
 
 /**
  * A perspective projection whose frame is shifted by (shiftX, shiftY) of its
- * own width and height, so the point it looks at sits off centre. Returns the
+ * own width and height, so the point it looks at sits off center. Returns the
  * matrix and the four numbers that turn a screen position into a view ray.
  */
 export function perspective(fovDeg, aspect, near, far, shiftX = 0, shiftY = 0) {

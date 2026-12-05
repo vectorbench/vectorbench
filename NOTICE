@@ -20,7 +20,7 @@ worker/fonts/DejaVuSans.ttf
   DejaVu Sans, from the DejaVu fonts (https://dejavu-fonts.github.io/).
   Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera
   is a trademark of Bitstream, Inc. DejaVu changes are in the public domain.
-  Used under the Bitstream Vera Fonts licence; the full terms are in
+  Used under the Bitstream Vera Fonts license; the full terms are in
   worker/fonts/DejaVu-LICENSE.txt, which must travel with the font.
 
 
@@ -28,7 +28,7 @@ Not in this repository
 ----------------------
 
 These are fetched when you install, build or deploy, each under its own
-licence:
+license:
 
 - The npm packages listed in package-lock.json. Two of them end up inside
   what the site serves: the WebAssembly build of resvg from
@@ -44,6 +44,6 @@ Not licensed
 ------------
 
 The VectorBench name and logo are not licensed under the Apache License or
-any other licence (see section 6 of the Apache License). The logo appears in
+any other license (see section 6 of the Apache License). The logo appears in
 the icon files in public/ and is drawn by src/brand.js. If you run your own
 copy of the site, give it your own name and icons.

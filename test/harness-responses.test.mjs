@@ -203,7 +203,7 @@ test('a failed response throws, changes nothing, and can be asked again', async 
   assert.deepEqual(calls[1].body, calls[0].body);
 });
 
-test('a background run that fails or is cancelled while waiting throws', async () => {
+test('a background run that fails or is canceled while waiting throws', async () => {
   stub({ body: { id: 'r1', status: 'queued', output: [] } }, { body: { id: 'r1', status: 'cancelled', output: [] } });
   await assert.rejects(conversation('openai').ask(), /cancelled the response/);
 });

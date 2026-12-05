@@ -8,7 +8,7 @@
 // What is drawn, back to front (each part's file says more):
 //
 //   The sky (src/pulsar-sky.js). Nebulae painted once into a map of the
-//   whole sky, a faint band of the galaxy, and stars coloured by their
+//   whole sky, a faint band of the galaxy, and stars colored by their
 //   temperature, dimmed behind dust.
 //
 //   The disc (src/pulsar-disc.js). Gas in orbit, faster the closer in it is,
@@ -64,7 +64,7 @@ const RETURN_AFTER = 8; // seconds without input before the view eases home
 // a tall one in the clear band above the headline.
 const defaultAnchor = (aspect) => (aspect >= 1 ? [0.3, 0.2] : [0.2, 0.68]);
 
-// Elements that keep their normal pointer behaviour instead of orbiting.
+// Elements that keep their normal pointer behavior instead of orbiting.
 const NO_ORBIT = 'a, button, input, textarea, select, label, h1, h2, p, code, [data-no-orbit]';
 
 // Graphics that struggle with the full scene: software renderers, phone GPUs
@@ -165,7 +165,7 @@ export function mountPulsar(
   // --- Stirring ----------------------------------------------------------------
   //
   // An eddy is a turn of the gas about a point of the disc, strongest at its
-  // centre and gone a few `reach` away. It eases toward its aim, and the aim
+  // center and gone a few `reach` away. It eases toward its aim, and the aim
   // unwinds over a couple of seconds, so stirred gas swirls and then settles
   // back into its orbits. The shaders read them from uStir (see DISC).
   const eddies = Array.from({ length: STIRS }, () => ({ x: 0, z: 0, twist: 0, aim: 0, reach: 1 }));

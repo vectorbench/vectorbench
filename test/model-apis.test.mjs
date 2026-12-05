@@ -183,12 +183,12 @@ test('background runs are checked at the status address the visitor gave', async
   ]);
 });
 
-test('cancelling stops the wait and tells the provider to stop', async () => {
+test('canceling stops the wait and tells the provider to stop', async () => {
   timing.pollMs = 5;
   const controller = new AbortController();
   stub({ body: { id: 'r2', status: 'in_progress' } });
   const pending = ask('openai', { signal: controller.signal, onStatus: () => controller.abort() });
-  await assert.rejects(pending, (error) => error instanceof ProviderError && error.cancelled);
+  await assert.rejects(pending, (error) => error instanceof ProviderError && error.canceled);
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(`${calls.at(-1).method} ${calls.at(-1).url}`, 'POST https://api.openai.com/v1/responses/r2/cancel');
   timing.pollMs = 0;

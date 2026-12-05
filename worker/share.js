@@ -210,7 +210,7 @@ export function pictureLayout(svg) {
   return { width, height, x: 0, y: 0, w: width, h: height, card: false };
 }
 
-/** Where the drawing goes on the card: its own shape, centred on the site's black. */
+/** Where the drawing goes on the card: its own shape, centered on the site's black. */
 export function cardLayout(svg) {
   const { width, height } = CARD;
   const { shape } = measure(svg);
