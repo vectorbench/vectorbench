@@ -150,7 +150,7 @@ test('no file carries a network hash, a raw voter id, a matchup id or a timestam
   assert.deepEqual(Object.keys(jsonl[0]), ['day', 'voter', 'prompt', 'left_entry', 'right_entry', 'left_model', 'right_model', 'outcome', 'think_ms', 'criteria']);
   assert.equal(jsonl[0].day, '2026-10-01');
   const csv = readFileSync(join(dir, 'votes.csv'), 'utf8').trim().split('\n');
-  assert.equal(csv[0], 'day,voter,prompt,left_entry,right_entry,left_model,right_model,outcome,think_ms,on_request,on_accuracy,on_composition,on_color,on_light,on_detail,on_finish,on_motion');
+  assert.equal(csv[0], 'day,voter,prompt,left_entry,right_entry,left_model,right_model,outcome,think_ms,on_construction,on_form,on_light,on_color,on_texture,on_scale,on_finish,on_motion');
   assert.equal(csv.length, 3);
 });
 
@@ -166,13 +166,13 @@ test('models and prompts are only those in the exported votes, and the card is a
 });
 
 test('a vote carries its judgments by criterion, known criteria and answers only', () => {
-  const { votes, manifest } = shape([vote({ criteria: { detail: 'left', color: 'tie', sparkle: 'left', finish: 'both_bad' } }), vote()]);
+  const { votes, manifest } = shape([vote({ criteria: { scale: 'left', color: 'tie', sparkle: 'left', finish: 'both_bad' } }), vote()]);
   const judged = votes.find((v) => Object.keys(v.criteria).length);
-  assert.deepEqual(judged.criteria, { color: 'tie', detail: 'left' });
+  assert.deepEqual(judged.criteria, { color: 'tie', scale: 'left' });
   assert.equal(manifest.counts.judged, 1);
   const [head, ...lines] = toCsv([judged]).trim().split('\n');
   const cells = Object.fromEntries(head.split(',').map((name, i) => [name, lines[0].split(',')[i]]));
-  assert.equal(cells.on_detail, 'left');
+  assert.equal(cells.on_scale, 'left');
   assert.equal(cells.on_color, 'tie');
   assert.equal(cells.on_motion, '');
 });

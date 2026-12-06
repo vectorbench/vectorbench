@@ -260,24 +260,29 @@ export const models = [
 // (Step 5 Preview, 28.5), Mistral (Large 4, 26.1). Amazon's Nova and
 // Microsoft's Phi models have no score on the index.
 
-// What a voter can judge a pair on, one at a time, after their vote is in
-// (the Battle Room's "Judge it by criterion"), and what the leaderboard's
-// criteria chart is drawn from. They follow "What wins votes" in the request
-// above, split where the sandbox gives a model a separate way to get it right:
-// measurements and 3D for accuracy, generated repetition for detail, computed
-// shading and perceptual color for light and color, `check` and `zoom` for
-// a clean finish, `frames` for motion.
+// What a voter can judge a pair on, one at a time, beside their vote (the
+// Battle Room's "Which is better at each?"), and what the leaderboard's
+// criteria chart is drawn from. Each is a quality a voter can see and that
+// the sandbox gives a model a tool or a library to get right, so the chart
+// shows which models use them well: placing parts from measurements in code
+// (construction), 3D meshes drawn by vb3d with hidden surfaces removed (form),
+// shading computed from the lights (light), coloraide's perceptual color
+// (color), generated repetition and noise (texture), `view` at thumbnail size
+// and `zoom` close up (scale), `check`, `zoom` and pathops (finish), and
+// `frames` with timing worked out in code (motion). Whether a drawing shows
+// what was asked is left to the vote itself.
 //
 // `id` is stored with each judgment, so renaming one takes a migration (as
 // migrations/0033_criterion_color.sql did). `when: 'animated'` is only asked
-// when at least one of the two SVGs moves.
+// when at least one of the two SVGs moves. Until 6 December 2026 the list was
+// request, accuracy, composition, color, light, detail, finish and motion.
 export const criteria = [
-  { id: 'request', name: 'Matches the request', short: 'Request', hint: 'Everything asked for is there and right: the subject, what it’s doing, and any number, words or arrangement.' },
-  { id: 'accuracy', name: 'True to the real thing', short: 'Accuracy', hint: 'Proportions, anatomy and mechanics are right, and the parts fit together as they really do.' },
-  { id: 'composition', name: 'Composition', short: 'Composition', hint: 'It fills the frame, reads at a glance, and the setting suits the subject.' },
-  { id: 'color', name: 'Color', short: 'Color', hint: 'A deliberate palette that suits the subject.' },
-  { id: 'light', name: 'Light and depth', short: 'Light and depth', hint: 'Shading, shadows and highlights that make it look solid.' },
-  { id: 'detail', name: 'Detail', short: 'Detail', hint: 'Fine detail and texture that hold up when you enlarge it.' },
-  { id: 'finish', name: 'Clean finish', short: 'Finish', hint: 'Nothing broken: no stray shapes, gaps, bad overlaps or cut-off parts, and any lettering is readable.' },
-  { id: 'motion', name: 'Motion', short: 'Motion', hint: 'It moves smoothly, loops without a jump, and the movement suits the subject.', when: 'animated' },
+  { id: 'construction', name: 'Precise construction', short: 'Construction', hint: 'Measured, not eyeballed: matching parts match, repeated parts line up, and parts that join really meet.' },
+  { id: 'form', name: 'Solid form', short: 'Form', hint: 'Things have volume and one consistent perspective, and nearer parts hide the ones behind.' },
+  { id: 'light', name: 'Light and shadow', short: 'Light', hint: 'Shading, highlights and cast shadows all agree on where the light comes from.' },
+  { id: 'color', name: 'Color', short: 'Color', hint: 'A palette that hangs together, with smooth gradients and no muddy or banded blends.' },
+  { id: 'texture', name: 'Texture and pattern', short: 'Texture', hint: 'Repeated parts such as scales, leaves or bricks each vary a little, and surface grain follows the form.' },
+  { id: 'scale', name: 'Holds up at any size', short: 'Any size', hint: 'Clear as a thumbnail, and still crisp and detailed when you enlarge it.' },
+  { id: 'finish', name: 'Clean geometry', short: 'Finish', hint: 'No stray shapes, gaps, bad overlaps or clipped parts, and any lettering is crisp.' },
+  { id: 'motion', name: 'Motion', short: 'Motion', hint: 'Parts move on their own timing, not in lockstep, and the loop joins without a jump.', when: 'animated' },
 ];

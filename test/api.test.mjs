@@ -1280,36 +1280,36 @@ test('after a vote, the pair can be judged by criterion, by the browser that vot
   const judge = (picks, cookie = browser.cookie) => call('/api/criteria', { method: 'POST', cookie, body: { matchup: id, picks } });
 
   // Not before the vote.
-  assert.equal((await judge({ detail: 'left' })).data.code, 'no_vote');
+  assert.equal((await judge({ scale: 'left' })).data.code, 'no_vote');
 
   // The pair says what it can be judged on before the vote: neither SVG moves, so not motion.
-  assert.deepEqual(dealt.data.matchup.criteria, ['request', 'accuracy', 'composition', 'color', 'light', 'detail', 'finish']);
+  assert.deepEqual(dealt.data.matchup.criteria, ['construction', 'form', 'light', 'color', 'texture', 'scale', 'finish']);
   browser.look(id);
   // Judgments made before voting go in with the vote; one that makes no sense is dropped, the vote stands.
-  const voted = (await call('/api/votes', { method: 'POST', cookie: browser.cookie, body: { matchup: id, outcome: 'left', picks: { finish: 'right', motion: 'left', detail: 'nope' } } }));
+  const voted = (await call('/api/votes', { method: 'POST', cookie: browser.cookie, body: { matchup: id, outcome: 'left', picks: { finish: 'right', motion: 'left', scale: 'nope' } } }));
   assert.equal(voted.status, 200);
   assert.deepEqual(DB.sqlite.prepare(`SELECT criterion, outcome FROM criteria_votes`).all().map((r) => ({ ...r })), [{ criterion: 'finish', outcome: 'right' }]);
   assert.equal((await judge({ finish: null })).status, 200);
-  assert.deepEqual(voted.data.criteria, ['request', 'accuracy', 'composition', 'color', 'light', 'detail', 'finish']);
+  assert.deepEqual(voted.data.criteria, ['construction', 'form', 'light', 'color', 'texture', 'scale', 'finish']);
 
-  assert.deepEqual((await judge({ detail: 'left', color: 'tie' })).data, { saved: 2 });
+  assert.deepEqual((await judge({ scale: 'left', color: 'tie' })).data, { saved: 2 });
   // Sending one again changes it; null takes it back.
-  assert.equal((await judge({ detail: 'right', color: null })).status, 200);
-  assert.deepEqual(DB.sqlite.prepare(`SELECT criterion, outcome FROM criteria_votes`).all().map((r) => ({ ...r })), [{ criterion: 'detail', outcome: 'right' }]);
+  assert.equal((await judge({ scale: 'right', color: null })).status, 200);
+  assert.deepEqual(DB.sqlite.prepare(`SELECT criterion, outcome FROM criteria_votes`).all().map((r) => ({ ...r })), [{ criterion: 'scale', outcome: 'right' }]);
 
   assert.equal((await judge({ motion: 'left' })).status, 400);
   assert.equal((await judge({ sparkle: 'left' })).status, 400);
-  assert.equal((await judge({ detail: 'both_bad' })).status, 400);
+  assert.equal((await judge({ scale: 'both_bad' })).status, 400);
   assert.equal((await judge({})).status, 400);
-  assert.equal((await judge({ detail: 'left' }, '')).status, 403);
-  assert.equal((await judge({ detail: 'left' }, `vb_voter=${'0'.repeat(32)}`)).status, 403);
+  assert.equal((await judge({ scale: 'left' }, '')).status, 403);
+  assert.equal((await judge({ scale: 'left' }, `vb_voter=${'0'.repeat(32)}`)).status, 403);
 
   // The chart: the loser of the vote can still win a criterion.
   const chart = (await call('/api/criteria')).data;
   assert.equal(chart.judgments, 1);
   assert.equal(chart.criteria.length, 8);
   const stored = one(`SELECT left_model, right_model FROM votes`);
-  const by = Object.fromEntries(chart.models.map((m) => [m.id, m.criteria.detail]));
+  const by = Object.fromEntries(chart.models.map((m) => [m.id, m.criteria.scale]));
   assert.deepEqual(by[stored.right_model], { judgments: 1, wins: 1, losses: 0, ties: 0 });
   assert.deepEqual(by[stored.left_model], { judgments: 1, wins: 0, losses: 1, ties: 0 });
 
@@ -1319,7 +1319,7 @@ test('after a vote, the pair can be judged by criterion, by the browser that vot
 
   // And the pair closes after a while.
   DB.sqlite.prepare(`UPDATE votes SET created_at = ?`).run(new Date(Date.now() - 31 * 60 * 1000).toISOString());
-  assert.equal((await judge({ detail: 'left' })).status, 410);
+  assert.equal((await judge({ scale: 'left' })).status, 410);
 });
 
 test('motion is judged when one of the pair moves, and the criteria chart is closed while the leaderboard is', async () => {

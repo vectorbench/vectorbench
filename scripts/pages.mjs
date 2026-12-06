@@ -383,7 +383,7 @@ done`)}</pre>
       <ul>
 ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hint)}${c.when === 'animated' ? ' Asked only when at least one of the two SVGs moves.' : ''}</li>`).join('\n')}
       </ul>
-      <p>They follow what the request tells every model wins votes, split where the sandbox gives a model a separate way to get it right: real measurements and 3D modeling for accuracy, generated repetition for detail, computed shading and perceptual color, a close-up check for a clean finish, and a look at several moments of an animation for motion.</p>
+      <p>Each is something you can see in the SVG and that the <a href="#tools">sandbox</a> gives a model a tool to get right: parts placed from measurements in code, 3D models drawn with hidden surfaces removed, shading worked out from the lights, color chosen in a perceptual color space, generated repetition and noise, a look at the SVG as a thumbnail and close up, a check for stray and broken shapes, and a look at several moments of an animation. So the chart shows which models use those tools well. Whether an SVG shows what was asked is left to the vote itself.</p>
 
       <h2>The interval and the rank</h2>
       <p>Each rating comes with a 95% interval, drawn as a beam on the leaderboard. We get it by refitting the ratings on ${BOOTSTRAP_ROUNDS.toLocaleString('en-US')} resampled copies of the votes and seeing how far each rating moves. A short beam means the votes agree; a long one means we need more of them.</p>
