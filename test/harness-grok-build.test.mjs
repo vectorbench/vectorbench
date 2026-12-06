@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { session } from '../harness/claude-code.mjs';
-import { AGENT, BUILT_INS, GROK_BUILD, authPath, config, environment, flags, toolName } from '../harness/grok-build.mjs';
+import { AGENT, BUILT_INS, GROK_BUILD, authPath, config, drawWithGrokBuild, environment, flags, toolName } from '../harness/grok-build.mjs';
 import { noCommand, tool } from '../harness/request.mjs';
 
 const limits = { replies: 4, minutes: 60, commandSeconds: 120, outputChars: 10_000, misses: 2 };
@@ -139,4 +142,29 @@ test('a call is run before its reply has ended, as Grok Build makes it', async (
   assert.equal(run.exit, 'submitted');
   assert.equal(ended(), 1);
   assert.equal(run.outcome().transcript[1].results.length, 1);
+});
+
+test('the folder Grok Build names to the model leads to /work in the sandbox', async () => {
+  // Grok 4.7's chess-knight (5 December 2026) was saved to the folder Grok Build
+  // named, not /work, and lost. A stand-in grok writes down its arguments and quits.
+  const dir = await mkdtemp(join(tmpdir(), 'vb-grok-test-'));
+  const argsFile = join(dir, 'args');
+  const bin = join(dir, 'grok');
+  await writeFile(bin, `#!/bin/sh\nprintf '%s\\n' "$@" > ${JSON.stringify(argsFile)}\nexit 3\n`);
+  await chmod(bin, 0o755);
+  const aliased = [];
+  const sandbox = { ...fakeSandbox(), alias: async (path) => aliased.push(path), read: async () => null };
+  const before = process.env.GROK_BIN;
+  process.env.GROK_BIN = bin;
+  try {
+    await assert.rejects(drawWithGrokBuild({ model: 'grok-4.7', effort: 'xhigh', text: 'Draw.', tool, sandbox, limits }), /Grok Build/);
+  } finally {
+    if (before === undefined) delete process.env.GROK_BIN;
+    else process.env.GROK_BIN = before;
+  }
+  const args = (await readFile(argsFile, 'utf8')).split('\n');
+  const cwd = args[args.indexOf('--cwd') + 1];
+  assert.match(cwd, /vb-grok-.*\/work$/);
+  assert.deepEqual(aliased, [cwd]);
+  await rm(dir, { recursive: true, force: true });
 });

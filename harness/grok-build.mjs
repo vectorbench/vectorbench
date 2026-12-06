@@ -24,6 +24,11 @@
 // pictures (`expose_image_base64 = false`): in the probe it described the
 // stripes `view` showed it.
 //
+// That working directory is a folder on this machine, not /work, and the
+// model may take it at its word: Grok 4.7's chess-knight (5 December 2026)
+// was saved to /tmp/vb-grok-…/work/drawing.svg in the sandbox, and lost. So
+// the same path leads to /work inside the sandbox before the run starts.
+//
 // Grok Build runs a call before it has written the end of the reply that
 // made it, so a call is matched to its reply (by its command: the MCP call
 // carries no id) as soon as the block is whole.
@@ -160,6 +165,13 @@ export async function drawWithGrokBuild({ model, effort, text, tool, sandbox, li
     setTimeout(() => ending.exitCode === null && ending.signalCode === null && ending.kill('SIGKILL'), 5000).unref();
   };
 
+  // Whatever the model saves in the folder Grok Build names lands in /work.
+  try {
+    await sandbox.alias(cwd);
+  } catch (error) {
+    await rm(home, { recursive: true, force: true });
+    throw error;
+  }
   const run = session({ tool, sandbox, limits, say: (said) => (next = said), end: stop, agent: GROK_BUILD });
   const server = await serve((message) => answerRpc(message, { tool, call: run.call }));
   await writeFile(join(home, 'config.toml'), config({ mcpUrl: server.url, limits }));

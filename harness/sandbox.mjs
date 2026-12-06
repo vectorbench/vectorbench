@@ -64,6 +64,16 @@ export function sandboxFor(id, { image = IMAGE, commandSeconds = 120 } = {}) {
       return { code: done.code, output: done.stdout + done.stderr, timedOut, images: extra.images, submitted: extra.submitted };
     },
 
+    /**
+     * Makes `path` lead to /work, for an agent that names another working
+     * folder to the model: what the model saves there lands in /work.
+     */
+    async alias(path) {
+      if (!path.startsWith('/') || path === WORK) return;
+      const done = await docker(['exec', id, 'bash', '-c', 'mkdir -p "$(dirname "$1")" && ln -sfn /work "$1"', 'alias', path]);
+      if (done.code !== 0) throw new Error(`couldn't link ${path} to /work: ${done.stderr.trim()}`);
+    },
+
     /** A file's text, or null if it isn't there. */
     async read(path) {
       const done = await docker(['exec', '-w', WORK, id, 'cat', path]);

@@ -162,13 +162,12 @@ export const retiredPrompts = [
 // Max, which was released that day. Both were taken out again on 30 November
 // 2026 (retiredModels).
 // Taken out of the lineup on 17 November 2026 by the owner's choice: they
-// drew too far below the rest to be worth a place in the benchmark. No new
+// drew too far below the rest to be worth a place in the benchmark (Grok 4.7
+// was one of them until 6 December 2026; see `models`). No new
 // drawings are asked for, and `npm run arena -- model off <id>` takes them off
 // the site entirely (leaderboard and model pages too). Their drawings, logs
 // and votes stay in the record.
 export const retiredModels = [
-  // xAI `reasoning.effort`: low | medium | high | xhigh (max is refused).
-  { id: 'grok-4-7', name: 'Grok 4.7', provider: 'xAI', via: 'xai', model: 'grok-4.7', effort: 'xhigh' }, // 35.5
   // Meta has no public API of its own; OpenRouter passes `reasoning.effort` on.
   { id: 'muse-spark-1-3', name: 'Muse Spark 1.3', provider: 'Meta', via: 'openrouter', model: 'meta/muse-spark-1.3', effort: 'max' }, // 37 on 14 Nov; since marked deprecated by the index and unscored
   // Taken out on 30 November 2026, by the owner's choice: off the arena and
@@ -233,6 +232,13 @@ export const models = [
   // v3 through Codex on the ChatGPT plan at max; its v3 drawings go live as
   // each week's Codex share is used.
   { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', provider: 'OpenAI', via: 'openai', model: 'gpt-6.1-terra', effort: 'max' }, // 51.3
+
+  // Taken out on 17 November 2026 for its plain-request drawings, and back by
+  // the owner's choice on 6 December 2026, drawn with harness version 3 on
+  // the Grok plan through Grok Build (`--grok-build`), like the GPT models
+  // through Codex. Its earlier drawings stay retired.
+  // xAI `reasoning.effort`: low | medium | high | xhigh (max is refused).
+  { id: 'grok-4-7', name: 'Grok 4.7', provider: 'xAI', via: 'xai', model: 'grok-4.7', effort: 'xhigh' }, // 35.5
 ];
 
 // A guest in the arena since 19 November 2026, by the owner's choice: Gemini 4
