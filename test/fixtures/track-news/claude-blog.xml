@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Claude articles</title>
+    <link>https://claude.com/resources/articles</link>
+    <description>News, announcements, and stories about Claude from Anthropic.</description>
+    <language>en</language>
+    <lastBuildDate>Wed, 09 Dec 2026 18:48:42 GMT</lastBuildDate>
+    <atom:link href="https://claude.com/resources/articles/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Find and build on artifacts your coworkers share</title>
+      <link>https://claude.com/resources/articles/explore-artifacts</link>
+      <guid>https://claude.com/resources/articles/explore-artifacts</guid>
+      <pubDate>Wed, 09 Dec 2026 18:48:42 GMT</pubDate>
+    </item>
+<item>
+      <title>Claude Enterprise supports Microsoft Purview sensitivity labels (MIP)</title>
+      <link>https://claude.com/resources/articles/microsoft-purview-sensitivity-labels</link>
+      <guid>https://claude.com/resources/articles/microsoft-purview-sensitivity-labels</guid>
+      <pubDate>Wed, 09 Dec 2026 16:57:07 GMT</pubDate>
+    </item>
+<item>
+      <title>Claude Tag is now generally available in Slack</title>
+      <link>https://claude.com/resources/articles/claude-tag-generally-available-in-slack</link>
+      <guid>https://claude.com/resources/articles/claude-tag-generally-available-in-slack</guid>
+      <pubDate>Wed, 09 Dec 2026 01:11:32 GMT</pubDate>
+    </item>
+<item>
+      <title>Bringing QuickBooks Financial Platform into Claude</title>
+      <link>https://claude.com/resources/articles/intuit-quickbooks-in-claude</link>
+      <guid>https://claude.com/resources/articles/intuit-quickbooks-in-claude</guid>
+      <pubDate>Tue, 08 Dec 2026 17:49:31 GMT</pubDate>
+    </item>
+<item>
+      <title>Workload Authorization Grant: an open standard for secure agent access</title>
+      <link>https://claude.com/resources/articles/workload-authorization-grant</link>
+      <guid>https://claude.com/resources/articles/workload-authorization-grant</guid>
+      <pubDate>Tue, 08 Dec 2026 17:46:31 GMT</pubDate>
+    </item>
+<item>
+      <title>How Anthropic&apos;s engineers turn ideas into AI agents</title>
+      <link>https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents</link>
+      <guid>https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents</guid>
+      <pubDate>Mon, 07 Dec 2026 00:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

@@ -1,6 +1,7 @@
 // Inbound mail for @vectorbench.ai. Email Routing hands each message here: it
 // is stored in D1 first, so nothing is lost if forwarding fails, then a copy
-// goes to FORWARD_TO.
+// goes to FORWARD_TO. Mail to an address in KEEP_ONLY (the labs' newsletters,
+// read by the site's news tracker) is kept and not forwarded.
 
 import PostalMime from 'postal-mime';
 
@@ -12,6 +13,9 @@ const BODY_LIMIT = 300_000;
 const ROW_BUDGET = 1_900_000;
 const FIELD_LIMIT = 2_000;
 const ATTACHMENTS_LIMIT = 100;
+
+// Addresses whose mail is only kept: nobody needs the labs' newsletters in their own inbox.
+const KEEP_ONLY = new Set(['news@vectorbench.ai']);
 
 const encoder = new TextEncoder();
 
@@ -113,7 +117,8 @@ export default {
 
     let forwardedTo = null;
     let forwardError = null;
-    if (env.FORWARD_TO) {
+    const keepOnly = KEEP_ONLY.has(String(message.to ?? '').toLowerCase());
+    if (env.FORWARD_TO && !(keepOnly && stored)) {
       try {
         if (!message.canBeForwarded) throw new Error('message cannot be forwarded');
         await message.forward(env.FORWARD_TO);

@@ -332,3 +332,29 @@ test('requests to X are signed as OAuth 1.0a asks', async () => {
   assert.match(header, /oauth_signature="hCtSmYh%2BiHYCEqBWrE7C7hYmtUk%3D"/);
 });
 
+
+test('a video goes up in X’s chunked flow and waits for processing', async () => {
+  const { uploadVideo } = await import('../worker/xsend.js');
+  const keys = { key: 'ck', secret: 'cs', token: 'at', tokenSecret: 'as' };
+  const asked = [];
+  let checks = 0;
+  const fetcher = async (url, init) => {
+    asked.push({ url: String(url), init });
+    const path = new URL(url).pathname + new URL(url).search;
+    if (path === '/2/media/upload/initialize') return Response.json({ data: { id: '900' } });
+    if (path === '/2/media/upload/900/append') return new Response(null, { status: 204 });
+    if (path === '/2/media/upload/900/finalize') return Response.json({ data: { id: '900', processing_info: { state: 'pending', check_after_secs: 1 } } });
+    if (path === '/2/media/upload?command=STATUS&media_id=900') return Response.json({ data: { id: '900', processing_info: { state: ++checks < 2 ? 'in_progress' : 'succeeded' } } });
+    return new Response('unexpected', { status: 500 });
+  };
+  const bytes = new Uint8Array(9 * 1024 * 1024).buffer;
+  const id = await uploadVideo(keys, { bytes, type: 'video/mp4' }, fetcher, async () => {});
+  assert.equal(id, '900');
+  assert.deepEqual(JSON.parse(asked[0].init.body), { media_type: 'video/mp4', total_bytes: 9 * 1024 * 1024, media_category: 'tweet_video' });
+  const appends = asked.filter((a) => a.url.endsWith('/append'));
+  assert.deepEqual(appends.map((a) => a.init.body.get('segment_index')), ['0', '1', '2']);
+  assert.equal(asked.filter((a) => a.url.includes('command=STATUS')).length, 2);
+
+  const failing = async (url) => (String(url).endsWith('/finalize') ? Response.json({ data: { processing_info: { state: 'failed', error: { message: 'bad codec' } } } }) : fetcher(url, {}));
+  await assert.rejects(uploadVideo(keys, { bytes, type: 'video/mp4' }, failing, async () => {}), /bad codec/);
+});

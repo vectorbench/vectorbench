@@ -30,6 +30,8 @@ async function bot(vars = {}) {
     MEDIA: bucket(),
     SESSION_SECRET: 'test-secret',
     BOT_TOKEN: TOKEN,
+    // Most tests here post links freely; the rule that keeps links for releases has its own test.
+    BOT_LINKS_ANY: '1',
     ...X_KEYS,
     ...vars,
   };
@@ -88,7 +90,7 @@ test('initialize, notifications and tools/list', async () => {
   const note = await rpc(null, null, { raw: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) });
   assert.equal(note.status, 202);
   const list = await rpc('tools/list');
-  assert.deepEqual(list.data.result.tools.map((t) => t.name), ['standings', 'events', 'drawings', 'recent_posts', 'post', 'repost']);
+  assert.deepEqual(list.data.result.tools.map((t) => t.name), ['standings', 'events', 'signals', 'drawings', 'recent_posts', 'post', 'repost', 'follow']);
   assert.equal((await rpc('nope')).data.error.code, -32601);
 });
 
@@ -132,6 +134,24 @@ test('only 3 replies to other people a day are drafted; our own thread and other
   assert.equal((await tool('post', { text: 'Look at this, @someone_random' })).value.status, 'waiting_for_owner');
 });
 
+test('a reply under a post that names @VectorBench goes out; one that names somebody like us waits', async (t) => {
+  const posted = fakeX(t);
+  const { tool } = await bot();
+  const said = { 55: 'hey @VectorBench which model drew this?', 56: 'ask @VectorBenchFans, or mail x@vectorbench.ai' };
+  const x = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (!String(url).startsWith('https://publish.x.com/oembed')) return x(url, init);
+    const id = decodeURIComponent(String(url)).match(/status\/(\d+)/)[1];
+    return Response.json({ author_name: 'Some One', author_url: 'https://twitter.com/someone', html: `<blockquote><p>${said[id]}</p>&mdash; Some One <a href="#">Dec 2, 2026</a></blockquote>` });
+  });
+  const ours = await tool('post', { text: 'that one is Gemini 4 Neon', reply_to_url: 'https://x.com/someone/status/55' });
+  assert.equal(ours.error, null);
+  assert.equal(ours.value.status, 'sent');
+  assert.equal(posted.length, 1);
+  assert.equal((await tool('post', { text: 'nice one', reply_to_url: 'https://x.com/someone/status/56' })).value.status, 'waiting_for_owner');
+  assert.equal(posted.length, 1);
+});
+
 test('a reply to our own sent post continues the thread', async (t) => {
   const posted = fakeX(t);
   const { tool } = await bot();
@@ -147,7 +167,7 @@ test('the daily caps hold: posts, and posts with a link', async (t) => {
   const posted = fakeX(t);
   const { tool } = await bot({ BOT_DAILY_POSTS: '3', BOT_DAILY_LINKS: '1' });
   assert.equal((await tool('post', { text: 'One https://vectorbench.ai/leaderboard' })).value.status, 'sent');
-  assert.match((await tool('post', { text: 'Two vectorbench.ai/arena' })).error, /with a link are used up/);
+  assert.match((await tool('post', { text: 'Two vectorbench.ai/arena' })).error, /posts with a link \(1\) is used up/);
   assert.equal((await tool('post', { text: 'Two, no link' })).value.status, 'sent');
   assert.equal((await tool('post', { text: 'Three' })).value.status, 'sent');
   assert.match((await tool('post', { text: 'Four' })).error, /posts are used up/);
@@ -190,6 +210,36 @@ test('a batch of posts is run in order, so the daily cap holds', async (t) => {
   assert.equal(posted.length, 3);
 });
 
+test('a link is kept for a major release: a model new on a lab\'s API or on our board', async (t) => {
+  const posted = fakeX(t);
+  const { env, tool } = await bot({ BOT_LINKS_ANY: undefined, BOT_DAILY_LINKS: '2' });
+  const refused = await tool('post', { text: 'Anthropic launched async tools.\n\nhttps://claude.com/resources/articles/async-tools' });
+  assert.match(refused.error, /kept for major releases/);
+  assert.match((await tool('post', { text: 'New standings at vectorbench.ai/leaderboard' })).error, /kept for major releases/);
+  // Refused posts cost nothing, and the same news goes out without the link.
+  assert.equal(posted.length, 0);
+  assert.equal((await tool('post', { text: 'Anthropic launched async tools, per its blog.' })).value.status, 'sent');
+  const at = new Date().toISOString();
+  const signal = env.DB.sqlite.prepare(`INSERT INTO signals (tracker, kind, lab, subject, data, ref, sighting, first_seen_at, confirmed_at, created_at) VALUES ('models', 'model_new', ?, ?, ?, ?, 0, ?, ?, ?)`);
+  signal.run('OpenAI', 'gpt-6.3-sol', JSON.stringify({ ids: ['gpt-6.3-sol-2026-12-09'], text: true }), 'models:openai:a', at, at, at);
+  signal.run('OpenAI', 'gpt-6.3-voice', JSON.stringify({ ids: ['gpt-6.3-voice'], text: false }), 'models:openai:b', at, at, at);
+  assert.equal((await tool('post', { text: 'GPT-6.3 Sol is out.\n\nhttps://openai.com/index/gpt-6-3-sol' })).value.status, 'sent');
+  // A model that doesn't write text is not a release we post a link for, and an older model isn't new.
+  assert.match((await tool('post', { text: 'GPT-6.3 Voice is out. https://openai.com/index/voice' })).error, /kept for major releases/);
+  assert.match((await tool('post', { text: 'GPT-6.2 Sol still leads. vectorbench.ai' })).error, /kept for major releases/);
+  // First results on our own board count too, by name or id.
+  env.DB.sqlite.prepare(`INSERT INTO bot_events (id, kind, data, created_at) VALUES ('e1', 'ranked', ?, ?)`).run(JSON.stringify({ model: 'grok-5', name: 'Grok 5', provider: 'xAI', rank: 2 }), at);
+  assert.equal((await tool('post', { text: 'Grok 5 has its first results: second place. vectorbench.ai/leaderboard' })).value.status, 'sent');
+  // Still no more than the day's allowance.
+  assert.match((await tool('post', { text: 'More on Grok 5: vectorbench.ai/models/grok-5' })).error, /posts with a link \(2\) is used up/);
+  // After a week the model is no longer new.
+  env.DB.sqlite.prepare(`UPDATE signals SET first_seen_at = ?`).run(new Date(Date.now() - 8 * 86400000).toISOString());
+  env.DB.sqlite.prepare(`DELETE FROM x_posts`).run();
+  env.DB.sqlite.prepare(`DELETE FROM meta WHERE key = 'bot_links_day'`).run();
+  assert.match((await tool('post', { text: 'GPT-6.3 Sol, a week on. https://openai.com/index/gpt-6-3-sol' })).error, /kept for major releases/);
+  assert.equal(posted.length, 3);
+});
+
 test('parallel requests can not pass the daily caps: the reservation is atomic', async (t) => {
   const posted = fakeX(t);
   const { env, tool } = await bot({ BOT_DAILY_POSTS: '3', BOT_DAILY_LINKS: '1' });
@@ -209,11 +259,23 @@ test('parallel requests can not pass the daily caps: the reservation is atomic',
 
 test('only our own share pictures are attached, without redirects, and not when oversized', async (t) => {
   fakeX(t);
-  const { tool } = await bot();
+  const { tool, env } = await bot({ BOT_DAILY_LINKS: '5' });
   for (const url of ['https://pics.example/card.png', 'https://vectorbench.ai/api/share/card/abc123.png?x=1', 'https://vectorbench.ai.evil.com/api/share/abc123.png', 'https://vectorbench.ai/api/share/abc.png', 'https://vectorbench.ai/api/share/card/abc123.png\n', 'https://vectorbench.ai/og.png?x=1', 'https://vectorbench.ai/public/og.png']) {
     assert.match((await tool('post', { text: 'hi', image_urls: [url] })).error, /own pictures|Not an https/, url);
   }
   assert.equal((await tool('post', { text: 'The site picture', image_urls: ['https://vectorbench.ai/og.png'] })).value.status, 'sent');
+  // A post that links another site's page goes without the site's picture, so X shows that page's own preview; a drawing card stays.
+  const media = (start) => env.DB.sqlite.prepare(`SELECT m.name FROM x_media m JOIN x_posts p ON p.id = m.post_id WHERE p.text LIKE ? ORDER BY m.name`).all(`${start}%`).map((row) => row.name);
+  const news = (await tool('post', { text: 'Anthropic launched async tools.\n\nhttps://claude.com/resources/articles/async-tools', image_urls: ['https://vectorbench.ai/og.png'] })).value;
+  assert.equal(news.status, 'sent');
+  assert.deepEqual(media('Anthropic launched'), []);
+  const both = await tool('post', { text: 'Gemini 4 Carbon is out. https://blog.google/gemini-4-carbon/', image_urls: ['https://vectorbench.ai/api/share/card/abc123.png', 'https://vectorbench.ai/og.png'] });
+  assert.equal(both.error, null);
+  assert.deepEqual(media('Gemini 4 Carbon is out'), ['abc123.png']);
+  // Our own address in a post is not someone else's page.
+  const ours = await tool('post', { text: 'New standings at https://vectorbench.ai/leaderboard', image_urls: ['https://vectorbench.ai/og.png'] });
+  assert.equal(ours.error, null);
+  assert.deepEqual(media('New standings'), ['og.png']);
   const seen = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     seen.push(init);
@@ -406,6 +468,37 @@ test('a refused repost says so and records nothing', async (t) => {
   );
   const { env, tool } = await bot();
   assert.match((await tool('repost', { url: 'https://x.com/someone/status/21' })).error, /Not reposted: X refused it \(403\)/);
+  assert.equal(env.DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM x_posts`).get().n, 0);
+});
+
+test('follows go out at once, at most 10 a day, each account once, never ours', async (t) => {
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const address = String(url).replace('https://api.x.com', '');
+    asked.push(`${init?.method ?? 'GET'} ${address}`);
+    if (address === '/2/users/me') return Response.json({ data: { id: '999', username: 'VectorBench' } });
+    const by = address.match(/^\/2\/users\/by\/username\/(\w+)$/);
+    if (by) return by[1] === 'nobody' ? Response.json({ errors: [{ detail: 'Could not find user' }] }) : Response.json({ data: { id: `u-${by[1]}`, username: by[1] } });
+    if (address === '/2/users/999/following') {
+      const { target_user_id } = JSON.parse(init.body);
+      return Response.json({ data: target_user_id === 'u-shy' ? { following: false, pending_follow: true } : { following: true, pending_follow: false } });
+    }
+    return new Response('nope', { status: 404 });
+  });
+  const { env, tool } = await bot();
+  assert.deepEqual((await tool('follow', { handle: '@btibor91', reason: 'tracks model leaks' })).value, { status: 'following', handle: 'btibor91' });
+  assert.deepEqual(asked, ['GET /2/users/by/username/btibor91', 'GET /2/users/me', 'POST /2/users/999/following']);
+  assert.match((await tool('follow', { handle: 'BTibor91', reason: 'again' })).error, /already follow/);
+  assert.match((await tool('follow', { handle: 'VectorBench', reason: 'us' })).error, /our own/);
+  assert.match((await tool('follow', { handle: 'two words', reason: 'x' })).error, /X handle/);
+  assert.match((await tool('follow', { handle: 'someone' })).error, /reason/);
+  assert.match((await tool('follow', { handle: 'nobody', reason: 'x' })).error, /Not followed: X has no account @nobody/);
+  assert.equal((await tool('follow', { handle: 'shy', reason: 'runs a benchmark' })).value.status, 'pending');
+  for (let i = 0; i < 7; i++) assert.equal((await tool('follow', { handle: `acct${i}`, reason: 'benchmarks' })).value.status, 'following');
+  assert.match((await tool('follow', { handle: 'one_more', reason: 'x' })).error, /10 follows are used up/);
+  const list = (await tool('follow', {})).value.following;
+  assert.equal(list.length, 9);
+  assert.ok(list.some((f) => f.handle === 'shy' && f.status === 'pending' && f.reason === 'runs a benchmark'));
   assert.equal(env.DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM x_posts`).get().n, 0);
 });
 

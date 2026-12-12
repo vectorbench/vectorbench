@@ -1,0 +1,70 @@
+# Anthropic Developer Documentation
+
+This file provides an overview of the Anthropic API documentation and developer resources.
+
+## Root URL
+
+Claude Developer Platform Console (Requires login)
+
+https://platform.claude.com
+
+## MCP server
+
+Connect an MCP client to https://platform.claude.com/docs/mcp (Streamable HTTP transport) to search and read these docs. The server card is at https://platform.claude.com/docs/mcp/server-card.
+
+## SDK versions
+
+The latest version of each Anthropic SDK and of the ant CLI is at https://platform.claude.com/docs/sdk-versions.json, as JSON.
+
+## Available Languages on Website
+
+The full documentation is available in the following languages on https://platform.claude.com/docs:
+
+- English (en) - 1107 pages - /docs - Content included below
+- German (Deutsch) (de) - 409 pages - /docs/de - Visit website for content
+- Spanish (Español) (es) - 409 pages - /docs/es - Visit website for content
+- French (Français) (fr) - 409 pages - /docs/fr - Visit website for content
+- Italian (Italiano) (it) - 409 pages - /docs/it - Visit website for content
+- Japanese (日本語) (ja) - 409 pages - /docs/ja - Visit website for content
+- Korean (한국어) (ko) - 409 pages - /docs/ko - Visit website for content
+- Portuguese (Português) (pt-BR) - 409 pages - /docs/pt-BR - Visit website for content
+- Russian (Русский) (ru) - 409 pages - /docs/ru - Visit website for content
+- Chinese Simplified (简体中文) (zh-CN) - 409 pages - /docs/zh-CN - Visit website for content
+- Chinese Traditional (繁體中文) (zh-TW) - 409 pages - /docs/zh-TW - Visit website for content
+- Indonesian (Bahasa Indonesia) (id) - 409 pages - /docs/id - Visit website for content
+
+---
+
+## English
+
+### Docs home
+
+- [Start building with Claude](https://platform.claude.com/docs/en/home.md)
+
+### Messages
+
+- [Overview](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview.md) - Agent Skills
+- [Overview](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/overview.md) - Claude Models on Google Cloud
+- [Features overview](https://platform.claude.com/docs/en/build-with-claude/overview.md)
+- [Quickstart](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/quickstart.md) - Get started with Agent Skills in the API
+- [Quickstart](https://platform.claude.com/docs/en/get-started.md) - Get started with Claude
+- [Overview](https://platform.claude.com/docs/en/agents-and-tools/mcp-tunnels/overview.md) - MCP tunnels
+- [Quickstart](https://platform.claude.com/docs/en/agents-and-tools/mcp-tunnels/quickstart.md) - MCP tunnels quickstart
+- [Overview](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview.md) - Tool use with Claude
+- [Advisor tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/advisor-tool.md)
+- [App Attest](https://platform.claude.com/docs/en/manage-claude/app-attest.md) - App Attest for iOS and macOS apps
+- [Architecture and components](https://platform.claude.com/docs/en/agents-and-tools/mcp-tunnels/concepts.md)
+- [Async tool errors](https://platform.claude.com/docs/en/agents-and-tools/tool-use/async-tool-errors.md)
+- [Overview](https://platform.claude.com/docs/en/agents-and-tools/tool-use/async-tools.md) - Async tools
+- [Async tools with other features](https://platform.claude.com/docs/en/agents-and-tools/tool-use/async-tools-with-other-features.md)
+- [Overview](https://platform.claude.com/docs/en/manage-claude/authentication.md) - Authentication
+- [Bash tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/bash-tool.md)
+- [Batch processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing.md)
+- [Browser and computer use (SDK)](https://platform.claude.com/docs/en/agents-and-tools/tool-use/browser-use-sdk.md) - Browser and computer use with the SDK toolsets
+- [Browser use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/browser-use-tool.md)
+- [Build an async tool loop](https://platform.claude.com/docs/en/agents-and-tools/tool-use/async-tool-loop.md)
+- [Build an orchestration mode](https://platform.claude.com/docs/en/build-with-claude/mid-conversation-effort-example.md)
+- [Cache diagnostics](https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics.md)
+- [Change tools or instructions](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/change-tools-or-instructions.md) - Change tools or instructions without failing the prefix check
+- [Citations](https://platform.claude.com/docs/en/build-with-claude/citations.md)
+- [Amazon Bedrock (mantle)](https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock.md) - Claude in Amazon Bedrock (bedrock-mantle)

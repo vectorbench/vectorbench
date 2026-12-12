@@ -7,14 +7,19 @@
 // sent: no system prompt.
 
 /** Written to every log. Bump `version` when the request, the tool, the loop or the budget changes. */
-export const HARNESS = { name: 'vectorbench-harness', version: 3 };
+export const HARNESS = { name: 'vectorbench-harness', version: 4 };
 
 /** The same budget for every model. A reply is one answer from the model, with as many commands in it as it likes. */
 export const limits = {
   // 40 since version 2 (18 November 2026): with 30, one run in six used 29
   // or 30 replies and nine ran out before they submitted.
   replies: 40,
-  minutes: 60,
+  // 180 since version 4 (12 December 2026, the owner's choice), from 60, and
+  // time the model couldn't use (the machine asleep, a request made again, a
+  // rate limit) isn't counted: loop.mjs budgetClock. Under version 3 a run of
+  // GPT-6.3 Astra was cut off at reply 30 of 40 when the machine slept ten
+  // hours mid-run.
+  minutes: 180,
   commandSeconds: 120,
   // More output than this from one command is cut to its start and end.
   outputChars: 10_000,
@@ -23,7 +28,10 @@ export const limits = {
 };
 
 /** The budget of version 1 (17 November 2026). */
-export const firstLimits = { ...limits, replies: 30 };
+export const firstLimits = { ...limits, replies: 30, minutes: 60 };
+
+/** The budget of versions 2 and 3 (18 November 2026): the request and sandbox of version 4, an hour by the wall clock. */
+export const thirdLimits = { ...limits, minutes: 60 };
 
 /** The one tool. Its result is what the command printed, with any picture `view` made. */
 export const tool = {
@@ -36,6 +44,9 @@ export const tool = {
   },
 };
 
+// Version 4 (12 December 2026, sandbox image 7): version 3's request, tool
+// and sandbox, with 180 minutes in place of 60, counted by the budget clock.
+//
 // Version 3 (18 November 2026, sandbox image 7), from test runs of version 2:
 // a bullet of its own for 3D and vb3d, import names, font files, no diagram
 // marks (the owner's choice, for the pulsar's spin arrows), a close check of
@@ -88,7 +99,7 @@ Also installed: Python 3 with numpy, scipy, sympy, Pillow, lxml, shapely, skia-p
 // What version 2 (18 November 2026, sandbox image 6) sent, word for word, for
 // the method page and the record: Claude Haiku 5.5's and GPT-6.1 Terra's first
 // drawings were made with it.
-export const secondRequest = (prompt, budget = limits) => `Draw this as an SVG: ${prompt}
+export const secondRequest = (prompt, budget = thirdLimits) => `Draw this as an SVG: ${prompt}
 
 This drawing is your entry in VectorBench, a blind contest between AI models. People will see it next to another model's drawing of the same subject, without being told which model made which, and vote for the better one. Make it as good as you possibly can. Go all out.
 

@@ -33,7 +33,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ProviderError } from '../src/model-apis.js';
-import { budgetLine, resultText } from './loop.mjs';
+import { budgetClock, budgetLine, budgetWatchdog, resultText, timeSpent } from './loop.mjs';
 import { cutOff, noCommand } from './request.mjs';
 
 const SERVER = 'vb';
@@ -95,7 +95,8 @@ const CLAUDE_CODE = {
  * does, and calls `end()` once when it is; `say(text)` sends a user message.
  */
 export function session({ tool, sandbox, limits, say, end, clock = Date.now, agent = CLAUDE_CODE }) {
-  const startedAt = clock();
+  const budget = budgetClock({ now: clock });
+  let resumeRetry = null; // set while the agent waits to ask the API again
   const replies = [];
   const owners = new Map(); // tool_use id → its reply
   const raw = [];
@@ -130,7 +131,7 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now, age
   // The loop's check before it asks again.
   const overBudget = () => {
     if (replies.length >= limits.replies) finish('replies');
-    else if (clock() - startedAt >= limits.minutes * 60000) finish('time');
+    else if (budget.elapsed() >= limits.minutes * 60000) finish('time');
     return Boolean(exit);
   };
 
@@ -146,6 +147,8 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now, age
   };
 
   function started(message) {
+    resumeRetry?.();
+    resumeRetry = null;
     if (exit || failure) return;
     // Claude Code asked again after the budget was spent: we were too slow to stop it.
     if (replies.length >= limits.replies) {
@@ -153,7 +156,7 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now, age
       finish('replies');
       return;
     }
-    current = { n: replies.length + 1, id: message.id ?? null, model: message.model ?? null, blocks: [], json: [], stop: null, counts: message.usage ?? {}, calls: [], uses: [], own: [], results: new Map(), notes: [], stopped: false };
+    current = { n: replies.length + 1, id: message.id ?? null, model: message.model ?? null, began: budget.elapsed(), blocks: [], json: [], stop: null, counts: message.usage ?? {}, calls: [], uses: [], own: [], results: new Map(), notes: [], stopped: false };
     replies.push(current);
   }
 
@@ -183,7 +186,7 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now, age
     if (!call) return;
     reply.all = [...(reply.all ?? []), call];
     reply.calls = reply.all;
-    reply.budget ??= budgetLine(reply.n, startedAt, limits, clock());
+    reply.budget ??= budgetLine(reply.n, 0, limits, budget.elapsed());
     poke();
   }
 
@@ -191,7 +194,7 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now, age
     reply.stopped = true;
     reply.at = new Date(clock()).toISOString();
     reply.ended = ENDED[reply.stop] ?? 'truncated';
-    reply.budget ??= budgetLine(reply.n, startedAt, limits, clock());
+    reply.budget ??= budgetLine(reply.n, 0, limits, budget.elapsed());
     const calls = [];
     reply.own = [];
     reply.blocks.forEach((block, index) => {
@@ -308,6 +311,8 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now, age
       return failure;
     },
     fail,
+    /** The run's budget clock (loop.mjs budgetClock). */
+    budget,
 
     /** One stream-json event from Claude Code's stdout. */
     handle(event) {
@@ -348,6 +353,11 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now, age
       } else if (event.type === 'system' && event.subtype !== 'status') {
         // Retries, compaction and anything else Claude Code did on its own, for the record.
         raw.push(event);
+        // A request that failed and will be made again: a reply it cut short, and the wait, don't count.
+        if (event.subtype === 'api_retry' && !resumeRetry) {
+          if (current && !current.stopped) budget.add('retry', budget.elapsed() - current.began);
+          resumeRetry = budget.pause('retry');
+        }
         if (event.subtype === 'compact_boundary') current?.notes.push({ role: 'harness', by: agent.by, text: `${agent.name} compacted the conversation here.` });
       }
     },
@@ -421,7 +431,7 @@ export function session({ tool, sandbox, limits, say, end, clock = Date.now, age
         exit,
         replies: replies.length,
         looks,
-        seconds: Math.round((clock() - startedAt) / 1000),
+        ...timeSpent(budget),
         usage,
         responseIds: replies.map((reply) => reply.id).filter(Boolean),
         servedModel: replies.findLast((reply) => reply.model)?.model ?? null,
@@ -566,7 +576,7 @@ export async function drawWithClaudeCode({ model, effort, maxOutputTokens, text,
 
   const run = session({ tool, sandbox, limits, say: send, end: stop });
   const server = await serve((message) => answerRpc(message, { tool, call: run.call }));
-  const watchdog = setTimeout(() => run.fail(new ProviderError(`Claude Code was still going ${GRACE_MINUTES} minutes past the time budget`)), (limits.minutes + GRACE_MINUTES) * 60000);
+  const cancelWatchdog = budgetWatchdog(run.budget, (limits.minutes + GRACE_MINUTES) * 60000, () => run.fail(new ProviderError(`Claude Code was still going ${GRACE_MINUTES} minutes past the time budget`)));
 
   let stderr = '';
   let closed;
@@ -612,7 +622,8 @@ export async function drawWithClaudeCode({ model, effort, maxOutputTokens, text,
       send(text);
     });
   } finally {
-    clearTimeout(watchdog);
+    cancelWatchdog();
+    run.budget.stop();
     await server.close();
     await rm(cwd, { recursive: true, force: true });
   }

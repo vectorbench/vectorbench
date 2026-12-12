@@ -10,9 +10,14 @@
 // /mcp is the same 404 as any address that doesn't exist.
 //
 // What the server holds the bot to, whatever its instructions say:
-//   - BOT_DAILY_POSTS posts a UTC day (8), BOT_DAILY_LINKS of them with a link (2):
-//     X charges $0.20 for a post with a link against $0.015 without
+//   - BOT_DAILY_POSTS posts a UTC day (12), BOT_DAILY_LINKS of them with a link (1):
+//     X charges $0.20 for a post with a link against $0.015 without. Since 10 Dec
+//     2026 a link is kept for a major release: the post has to name a model that
+//     reached a lab's API list or our board in the last RELEASE_DAYS (7), or it is
+//     refused and the bot posts it without the link. BOT_LINKS_ANY=1 lifts that.
 //   - BOT_DAILY_REPOSTS reposts a UTC day (4), $0.015 each, never our own posts
+//   - BOT_DAILY_FOLLOWS follows a UTC day (10), each account once (table
+//     bot_follows): a steady few in our field, never a follow spree
 //   - a reply to someone else's post, any quote, or a post naming an account
 //     outside MENTIONS_OK is never sent: it waits on /dash as a draft for the
 //     owner (no email: he manages them on /dash). X's API on our pay-per-use plan
@@ -20,23 +25,35 @@
 //     rules want a person behind replies; so he posts those in X's composer
 //   - a held reply the owner hasn't sent within REPLY_HOURS (3) is dismissed
 //     by the cron: a late reply under a fast-moving post reaches nobody
+//   - a reply under a post that @-names VectorBench goes out at once: X's API
+//     takes those, and its rules allow answering someone who addressed us
+//   - a post naming a model id the lab hasn't announced (a sighting, found by
+//     the models tracker: worker/signals.js) goes out at once since 10 Dec
+//     2026. With BOT_HOLD_SIGHTINGS=1 it waits on /dash as before, and is
+//     dismissed after SIGHTING_HOURS (6). A post that links a lab's own page
+//     the news tracker reported is a summary of what the lab said, and goes out
 //
 // Streamable HTTP transport, JSON responses only (no SSE): initialize, ping,
 // tools/list, tools/call. Notifications get 202.
 
-import { deliver, onePost, readText } from './dash.js';
+import { deliver, handLink, onePost, readText } from './dash.js';
+import { notifyOwner } from './push.js';
 import site from '../site.config.mjs';
+import { RELEASE_DAYS, listSignals, officialLinked, releaseNamed, sightingNamed, wakeBot } from './signals.js';
 import { fetchPost, parsePostUrl } from './xpost.js';
-import { POST_LIMIT, XError, getMe, repostPost, weightedLength, xKeys } from './xsend.js';
+import { POST_LIMIT, XError, followUser, getMe, getUser, repostPost, weightedLength, xKeys } from './xsend.js';
 
 const PROTOCOL = '2025-06-18';
 const SITE = 'https://vectorbench.ai';
-const DAILY_POSTS = 8;
-const DAILY_LINKS = 2;
+const DAILY_POSTS = 12;
+const DAILY_LINKS = 1;
 const DAILY_REPOSTS = 4;
+const DAILY_FOLLOWS = 10;
 // Replies to other people's posts drafted for the owner a UTC day: a few, under posts that are taking off.
 const DAILY_REPLIES = 3;
 const REPLY_HOURS = 3;
+// A held post about a model id the lab hasn't announced: by then it is announced, gone, or old.
+const SIGHTING_HOURS = 6;
 const MAX_IMAGES = 4;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
@@ -102,6 +119,20 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { since: { type: 'string', description: 'ISO 8601 time; default 24 hours ago' } }, additionalProperties: false },
   },
   {
+    name: 'signals',
+    description: [
+      "What the site's trackers noticed outside the site since a time, newest first, at most 50. Your routine webhook carries the same rows as `signals` when they are found.",
+      "kind 'model_new': model ids that appeared in a lab's API model list (`ids`); 'model_gone': ids that left it; 'announcement': a new entry on a lab's changelog, release notes or news page (`subject` is its title, `url` the page).",
+      '`sighting: true` means the lab has not announced that model: write it only as a sighting (the id, the lab, the time it appeared, no announcement yet, it may not be callable). The server holds any post naming it for the owner.',
+      "An announcement can be posted at once as a short summary with its `url`: that is the lab's own page, so nothing about it waits for the owner.",
+    ].join(' '),
+    inputSchema: {
+      type: 'object',
+      properties: { since: { type: 'string', description: 'ISO 8601 time; default 24 hours ago' }, tracker: { type: 'string', enum: ['models', 'news'], description: 'only one tracker\'s signals' } },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'drawings',
     description:
       "A model's live SVGs: the prompt, a share link (vectorbench.ai/s/<code>, whose preview card shows the SVG and the model's name) and the card picture's URL to attach to a post. Never use these for the Battle Room's anonymous pairs.",
@@ -117,10 +148,11 @@ const TOOLS = [
     name: 'post',
     description: [
       'Posts on X as @VectorBench.',
-      `Limits: ${DAILY_POSTS} posts a UTC day, ${DAILY_LINKS} of them with a link (a link costs 13x more on X's API; prefer the picture and put vectorbench.ai in the profile).`,
+      `Limits: ${DAILY_POSTS} posts a UTC day, at most ${DAILY_LINKS} of them with a link, and a link only on a post about a major release: it has to name a model newly on a lab's API or our board (a link costs 13x more on X's API; everything else goes without one, with the picture, and vectorbench.ai is in the profile).`,
       'To make a thread, reply_to_url one of our own sent posts: that goes out.',
-      'A reply to anyone else\'s post, any quote (quote_url), or a post that @-names an account other than the labs is NOT sent: it is saved as a draft for the owner, who posts it by hand in X\'s composer (X\'s API on our plan refuses those replies and all quotes) or dismisses it. Held drafts don\'t count against the daily limit. The result says which happened.',
-      'Up to 4 images: the card URLs from the drawings tool, or https://vectorbench.ai/og.png (the site\'s own picture, which names no model). Held replies go without pictures.',
+      'A reply under a post that @-names VectorBench goes out too, as one of the day\'s posts. A reply to anyone else\'s post, any quote (quote_url), or a post that @-names an account other than the labs is NOT sent: it is saved as a draft for the owner, who posts it by hand in X\'s composer (X\'s API on our plan refuses those replies and all quotes) or dismisses it. Held drafts don\'t count against the daily limit. The result says which happened.',
+      'A sighting (a model id from the signals tool that the lab hasn\'t announced) goes out at once, like any post of our own: post it within minutes, in the plain wording the instructions give.',
+      'Up to 4 images: the card URLs from the drawings tool, or https://vectorbench.ai/og.png (the site\'s own picture, which names no model; left off a post that links another site\'s page, whose own preview X shows). Held replies go without pictures.',
     ].join(' '),
     inputSchema: {
       type: 'object',
@@ -147,9 +179,29 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'follow',
+    description: [
+      `Follows an account from @VectorBench. Goes out at once. Up to ${DAILY_FOLLOWS} a UTC day, each account once.`,
+      'For accounts in our field worth having in our timeline: people who track model leaks, API sightings and release signals; benchmark and eval makers and the people who post their results; labs; creators whose posts we reply to.',
+      'Never to get a follow back, never a burst of follows, never politics, giveaways, crypto or engagement bait.',
+      'Without handle it lists the accounts already followed this way, newest first.',
+    ].join(' '),
+    inputSchema: {
+      type: 'object',
+      properties: {
+        handle: { type: 'string', description: 'the account, with or without the @' },
+        reason: { type: 'string', description: 'one line on why: e.g. "tracks API model ids", "runs a benchmark"' },
+      },
+      additionalProperties: false,
+    },
+  },
 ];
 
 class ToolError extends Error {}
+
+// How a held sighting's reason starts in x_posts.source_text: expireReplies finds them by it.
+const SIGHTING = 'a sighting of an unannounced model';
 
 /** The sponsors inside their dates today (site.config.mjs), by name. */
 export function activeSponsors(list = site.sponsors, today = now().slice(0, 10)) {
@@ -293,17 +345,33 @@ async function post(env, h, args) {
   // A reply to one of our own sent posts continues a thread; a reply to anyone else waits.
   const ownThread = reply ? Boolean(await env.DB.prepare(`SELECT 1 FROM x_posts WHERE x_id = ? AND status = 'sent'`).bind(reply.id).first()) : false;
   // Every quote waits: X's API on a pay-per-use plan has no quote posts, so the owner posts it in X's composer.
-  const hold = reply && !ownThread
+  // A model id the lab hasn't announced goes out only with the owner's say (worker/signals.js),
+  // unless the post links the lab's own page about it: a summary of what the lab published isn't a sighting.
+  // Held only where BOT_HOLD_SIGHTINGS is '1'. Since 10 Dec 2026 a sighting goes out at once: held ones
+  // waited on /dash unseen and were dropped, and a sighting is worth most in its first minutes.
+  const sighted = env.BOT_HOLD_SIGHTINGS !== '1' || (await officialLinked(env, text)) ? null : await sightingNamed(env, text);
+  // A reply under a post that names @VectorBench is the one reply to someone else X's API takes
+  // (and its rules allow: they addressed us), so it goes out at once like a thread of our own.
+  const answered = reply && !ownThread ? await fetchPost(reply.url, h.fetcher).then((p) => p, () => null) : null;
+  const toUs = Boolean(answered && /(^|[^\w@])@vectorbench(?!\w)/i.test(answered.text ?? ''));
+  const hold = reply && !ownThread && !toUs
     ? 'a reply'
     : quoted
       ? `a quote of @${quoted.handle}`
       : unknown.length
         ? `it names ${unknown.map((m) => '@' + m).join(', ')}`
-        : null;
+        : sighted
+          ? `${SIGHTING} (${sighted})`
+          : null;
 
   // Pictures first: a bad link then costs no slot of today's allowance. A held
   // reply or quote goes out through X's composer, which can't take them.
-  const pictures = hold && (reply || quoted) ? [] : await images(env, h, args.image_urls);
+  // A post that links someone else's page shows that page's own preview on X. The site's
+  // picture on top of it would hide the preview and say nothing about the news, so it is
+  // left off (a drawing card stays: that is ours to show beside the news).
+  const elsewhere = /https?:\/\/(?!(?:www\.)?vectorbench\.ai(?:[/?#\s]|$))\S+/i.test(text);
+  const wanted = elsewhere && Array.isArray(args.image_urls) ? args.image_urls.filter((url) => String(url) !== `${SITE}/og.png`) : args.image_urls;
+  const pictures = hold && (reply || quoted) ? [] : await images(env, h, wanted);
 
   if (hold === 'a reply') {
     const maxReplies = Number(env.BOT_DAILY_REPLIES) || DAILY_REPLIES;
@@ -317,9 +385,12 @@ async function post(env, h, args) {
     const maxPosts = Number(env.BOT_DAILY_POSTS) || DAILY_POSTS;
     const maxLinks = Number(env.BOT_DAILY_LINKS) || DAILY_LINKS;
     const postsUsed = new ToolError(`Today's ${maxPosts} posts are used up. Nothing was posted; try after 00:00 UTC.`);
-    const linksUsed = new ToolError(`Today's ${maxLinks} posts with a link are used up. Post it without the link (the picture and profile carry the site), or wait until 00:00 UTC.`);
+    const linksUsed = new ToolError(`Today's limit of posts with a link (${maxLinks}) is used up. Post it without the link (the picture and profile carry the site), or wait until 00:00 UTC.`);
     if (today.results.length >= maxPosts) throw postsUsed;
     const linked = hasLink(text);
+    if (linked && env.BOT_LINKS_ANY !== '1' && !(await releaseNamed(env, text))) {
+      throw new ToolError(`Links are kept for major releases: a post may carry one only when it names a model that reached a lab's API or our board in the last ${RELEASE_DAYS} days (signals, events). Nothing was posted. Post this without the link, naming the lab or page in words.`);
+    }
     if (linked && today.results.filter((r) => hasLink(r.text)).length >= maxLinks) throw linksUsed;
     // The count above can be passed by parallel requests alike; this reservation is one atomic statement.
     if (!(await reserve(env, 'bot_posts_day', maxPosts))) throw postsUsed;
@@ -327,7 +398,8 @@ async function post(env, h, args) {
   }
   // What a held reply or quote answers, so the owner can judge it without opening X. Best effort.
   const target = hold ? (reply ?? quoted) : null;
-  const under = target ? await fetchPost(target.url, h.fetcher).then((p) => `@${p.handle} (${p.author}): ${p.text}`.slice(0, 1200), () => null) : null;
+  const above = target ? (target === reply && answered ? answered : await fetchPost(target.url, h.fetcher).then((p) => p, () => null)) : null;
+  const under = above ? `@${above.handle} (${above.author}): ${above.text}`.slice(0, 1200) : null;
   const id = h.newId();
   const at = now();
   await env.DB.prepare(
@@ -347,11 +419,23 @@ async function post(env, h, args) {
   }
 
   if (hold) {
-    const expires = Boolean(reply);
+    const expires = reply ? REPLY_HOURS : hold.startsWith(SIGHTING) ? SIGHTING_HOURS : 0;
     const byHand = Boolean(reply || quoted);
+    // To the owner's phone (worker/push.js): a tap opens X's composer with it filled in. Best effort.
+    await notifyOwner(
+      env,
+      h.fetcher,
+      {
+        title: reply ? `Reply to @${reply.handle}${expires ? `, for ${expires} h` : ''}` : quoted ? `Quote of @${quoted.handle}` : 'A post waits for you',
+        body: `${text}${under ? `\n\nUnder: ${under.slice(0, 160)}` : ''}`,
+        url: byHand ? await handLink(env, h, id) : `${SITE}/dash`,
+        tag: id,
+      },
+      expires || 6,
+    ).catch((error) => console.error('owner push failed:', error));
     return {
       status: 'waiting_for_owner',
-      why: `Not sent because it is ${hold}. The owner ${byHand ? 'posts it by hand on X from /dash' : 'sends it from /dash'}, or dismisses it.${expires ? ` If it isn't sent within ${REPLY_HOURS} hours it is dropped.` : ''}${(args.image_urls ?? []).length && byHand ? ' Pictures were left off: X\'s composer link can\'t carry them.' : ''}`,
+      why: `Not sent because it is ${hold}. The owner ${byHand ? 'posts it by hand on X from /dash' : 'sends it from /dash'}, or dismisses it.${expires ? ` If it isn't sent within ${expires} hours it is dropped.` : ''}${(args.image_urls ?? []).length && byHand ? ' Pictures were left off: X\'s composer link can\'t carry them.' : ''}`,
     };
   }
   let result;
@@ -400,25 +484,63 @@ async function repost(env, h, args) {
   return { status: 'reposted', url: target.url };
 }
 
-/** Dismisses the bot's held replies nobody sent within REPLY_HOURS. Run by the cron. */
+async function follow(env, h, args) {
+  if (args.handle === undefined) {
+    const { results } = await env.DB.prepare(`SELECT handle, reason, status, created_at FROM bot_follows ORDER BY created_at DESC LIMIT 200`).all();
+    return { following: results };
+  }
+  const handle = String(args.handle).trim().replace(/^@/, '');
+  if (!/^[A-Za-z0-9_]{1,15}$/.test(handle)) throw new ToolError('handle has to be an X handle: letters, digits and _, at most 15.');
+  if (handle.toLowerCase() === 'vectorbench') throw new ToolError('That is our own account.');
+  const reason = String(args.reason ?? '').trim().slice(0, 200);
+  if (!reason) throw new ToolError('Say in reason why this account is worth following.');
+  const done = await env.DB.prepare(`SELECT 1 FROM bot_follows WHERE handle = ?`).bind(handle.toLowerCase()).first();
+  if (done) throw new ToolError(`We already follow @${handle}.`);
+  const keys = xKeys(env);
+  if (!keys) throw new ToolError('The X API keys aren’t set on the site. Nobody was followed.');
+  const max = Number(env.BOT_DAILY_FOLLOWS) || DAILY_FOLLOWS;
+  if (!(await reserve(env, 'bot_follows_day', max))) throw new ToolError(`Today's ${max} follows are used up. Try after 00:00 UTC.`);
+  let user, status;
+  try {
+    user = await getUser(keys, handle, h.fetcher);
+    status = await followUser(keys, await ownUserId(env, h, keys), user.id, h.fetcher);
+  } catch (error) {
+    if (!(error instanceof XError)) throw error;
+    throw new ToolError(`Not followed: ${error.message}`);
+  }
+  await env.DB.prepare(`INSERT OR IGNORE INTO bot_follows (handle, user_id, reason, status, created_at) VALUES (?, ?, ?, ?, ?)`)
+    .bind(user.username.toLowerCase(), user.id, reason, status, now())
+    .run();
+  return { status, handle: user.username };
+}
+
+/** Dismisses the bot's held replies nobody sent within REPLY_HOURS, and its held sightings after SIGHTING_HOURS. Run by the cron. */
 export async function expireReplies(env) {
-  const cutoff = new Date(Date.now() - REPLY_HOURS * 3_600_000).toISOString();
-  const done = await env.DB.prepare(
+  const before = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  const replies = await env.DB.prepare(
     `UPDATE x_posts SET status = 'dismissed', error = ?, updated_at = ?
      WHERE author = 'grok' AND reply_to IS NOT NULL AND status = 'draft' AND created_at < ?`,
   )
-    .bind(`Expired: not sent within ${REPLY_HOURS} hours.`, now(), cutoff)
+    .bind(`Expired: not sent within ${REPLY_HOURS} hours.`, now(), before(REPLY_HOURS))
     .run();
-  return done.meta.changes;
+  const sightings = await env.DB.prepare(
+    `UPDATE x_posts SET status = 'dismissed', error = ?, updated_at = ?
+     WHERE author = 'grok' AND status = 'draft' AND source_text LIKE ? AND created_at < ?`,
+  )
+    .bind(`Expired: not sent within ${SIGHTING_HOURS} hours.`, now(), `Grok Bot held this for you: ${SIGHTING}%`, before(SIGHTING_HOURS))
+    .run();
+  return replies.meta.changes + sightings.meta.changes;
 }
 
 async function callTool(env, h, name, args = {}) {
   if (name === 'standings') return standings(env, h, args);
   if (name === 'events') return events(env, args);
+  if (name === 'signals') return listSignals(env, args);
   if (name === 'drawings') return drawings(env, h, args);
   if (name === 'recent_posts') return recentPosts(env, args);
   if (name === 'post') return post(env, h, args);
   if (name === 'repost') return repost(env, h, args);
+  if (name === 'follow') return follow(env, h, args);
   throw new ToolError(`No tool "${name}".`);
 }
 
@@ -527,18 +649,6 @@ export async function noteEvents(env, h) {
     env.DB.prepare(`DELETE FROM meta WHERE key LIKE 'board:%' AND key < ?`).bind(`board:${dayBefore(BOARD_DAYS)}`),
     ...found.map(({ kind, ...data }) => write.bind(h.newId(), kind, JSON.stringify(data), at)),
   ]);
-  if (found.length && env.GROK_WEBHOOK_URL) {
-    try {
-      const response = await h.fetcher(env.GROK_WEBHOOK_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(env.GROK_WEBHOOK_KEY ? { Authorization: `Bearer ${env.GROK_WEBHOOK_KEY}` } : {}) },
-        body: JSON.stringify({ site: SITE, at, events: found }),
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!response.ok) console.error(`grok webhook answered ${response.status}`);
-    } catch (error) {
-      console.error('grok webhook failed:', error);
-    }
-  }
+  if (found.length) await wakeBot(env, h, { at, events: found });
   return found;
 }

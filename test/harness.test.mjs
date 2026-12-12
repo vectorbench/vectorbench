@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { instruction, prompts, retiredPrompts, secondInstruction } from '../bench.config.mjs';
-import { budgetLine, draw, resultText } from '../harness/loop.mjs';
+import { budgetClock, budgetLine, budgetWatchdog, draw, resultText } from '../harness/loop.mjs';
 import { estimate } from '../harness/prices.mjs';
 import { cutOff, firstRequest, limits, noCommand, request, secondRequest, tool } from '../harness/request.mjs';
 import { IMAGE } from '../harness/sandbox.mjs';
@@ -99,8 +99,8 @@ test('long output is cut to its start and end', () => {
 });
 
 test('the budget line counts minutes from the start and stops at the limit', () => {
-  assert.equal(budgetLine(3, 0, limits, 4.5 * 60000), `reply 3 of ${limits.replies}, minute 4 of 60`);
-  assert.equal(budgetLine(limits.replies, 0, limits, 99 * 60000), `reply ${limits.replies} of ${limits.replies}, minute 60 of 60`);
+  assert.equal(budgetLine(3, 0, limits, 4.5 * 60000), `reply 3 of ${limits.replies}, minute 4 of ${limits.minutes}`);
+  assert.equal(budgetLine(limits.replies, 0, limits, 999 * 60000), `reply ${limits.replies} of ${limits.replies}, minute ${limits.minutes} of ${limits.minutes}`);
 });
 
 test('a run ends when the drawing is submitted, and later calls in that reply are not run', async () => {
@@ -116,7 +116,7 @@ test('a run ends when the drawing is submitted, and later calls in that reply ar
   assert.deepEqual(sandbox.ran, ['view drawing.svg', 'submit']);
   assert.equal(told.length, 1, 'nothing is sent back after the submit');
   assert.deepEqual(told[0][0].images, [{ mime: 'image/png', data: 'AAAA' }]);
-  assert.match(told[0][0].text, new RegExp(`\\[reply 1 of ${limits.replies}, minute 0 of 60\\]$`));
+  assert.match(told[0][0].text, new RegExp(`\\[reply 1 of ${limits.replies}, minute 0 of ${limits.minutes}\\]$`));
   assert.deepEqual(result.usage, { input: 200, output: 40, cached: 120, reasoning: 10, cost: null });
   assert.equal(result.transcript.at(-1).results[1].text, 'Not run: the drawing was already submitted.');
   assert.equal(result.svg, '<svg xmlns="http://www.w3.org/2000/svg"/>');
@@ -183,4 +183,102 @@ test('animation is welcome where the subject moves, in the plain request and wit
   }
   assert.match(secondInstruction('A fox'), /As a still image in a browser's <img> tag: no scripts, animation or links/, 'the 16 to 18 November words are kept as they were');
   assert.match(request('A fox'), /`frames drawing\.svg`/);
+});
+
+test('version 4 gives three hours, and versions 1 to 3 had one', async () => {
+  const { HARNESS, firstLimits, thirdLimits } = await import('../harness/request.mjs');
+  assert.equal(HARNESS.version, 4);
+  assert.equal(limits.minutes, 180);
+  assert.equal(thirdLimits.minutes, 60);
+  assert.equal(firstLimits.minutes, 60);
+  assert.match(request('A fox'), /You have 40 replies and 180 minutes in all/);
+  assert.match(secondRequest('A fox'), /You have 40 replies and 60 minutes in all/);
+});
+
+test('the budget clock leaves out the machine asleep, retried requests and rate-limit waits', () => {
+  let wall = 1_000_000;
+  let mono = 0;
+  // Real mode is what spots a suspend: wall time runs on while the monotonic clock stands still.
+  const clock = budgetClock({ now: () => wall, monotonic: () => mono });
+  wall += 5 * 60000;
+  mono += 5 * 60000;
+  assert.equal(clock.elapsed(), 5 * 60000);
+  clock.add('retry', 60000);
+  assert.equal(clock.elapsed(), 4 * 60000);
+  const resume = clock.pause('limit');
+  wall += 10 * 60000;
+  mono += 10 * 60000;
+  assert.equal(clock.elapsed(), 4 * 60000, 'an open pause holds the clock');
+  resume();
+  resume();
+  wall += 60000;
+  mono += 60000;
+  assert.equal(clock.elapsed(), 5 * 60000);
+  assert.deepEqual(clock.pausedSeconds(), { retry: 60, limit: 600 });
+  assert.equal(clock.wallSeconds(), 16 * 60);
+});
+
+test('the budget clock spots a suspend when the wall clock runs ahead of the monotonic one', () => {
+  const realNow = Date.now;
+  let wall = realNow();
+  let mono = 0;
+  Date.now = () => wall;
+  try {
+    const clock = budgetClock({ monotonic: () => mono, ticker: false });
+    wall += 14 * 60000;
+    mono += 14 * 60000;
+    wall += 10 * 3600_000; // asleep: only the wall clock moves
+    assert.equal(Math.round(clock.elapsed() / 60000), 14);
+    assert.deepEqual(clock.pausedSeconds(), { suspended: 36000 });
+    clock.stop();
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('a stand-in clock is the monotonic one too: a jump in it is time spent', () => {
+  let now = 0;
+  const clock = budgetClock({ now: () => now });
+  now = 61 * 60000;
+  assert.equal(clock.elapsed(), 61 * 60000);
+  assert.equal(clock.pausedSeconds(), null);
+});
+
+test('the watchdog waits out paused time before it fires', async () => {
+  let now = 0;
+  const clock = budgetClock({ now: () => now });
+  let fired = 0;
+  const resume = clock.pause('retry');
+  now = 10;
+  const cancel = budgetWatchdog(clock, 5, () => (fired += 1));
+  await new Promise((done) => setTimeout(done, 120));
+  assert.equal(fired, 0, 'all ten were paused');
+  resume();
+  now = 16;
+  await new Promise((done) => setTimeout(done, 120));
+  cancel();
+  assert.equal(fired, 1, 'six counted since the pause ended');
+  budgetWatchdog(clock, 5, () => (fired += 1));
+  assert.equal(fired, 2, 'already over: it fires at once');
+});
+
+test('a reply lost to a dropped connection is asked again and its time not counted', async () => {
+  let now = 0;
+  let asks = 0;
+  const conversation = {
+    async ask() {
+      asks += 1;
+      now += 10 * 60000;
+      if (asks === 1) throw new ProviderError('connection reset');
+      return { calls: [{ id: 'a', command: 'submit' }], text: '', ended: 'calls', usage: {} };
+    },
+    answer() {},
+    say() {},
+  };
+  const clock = budgetClock({ now: () => now });
+  const result = await draw({ conversation, sandbox: fakeSandbox(), limits, clock });
+  assert.equal(result.exit, 'submitted');
+  assert.equal(result.seconds, 600);
+  assert.deepEqual(result.pausedSeconds, { retry: 600 });
+  assert.equal(result.wallSeconds, 1200);
 });

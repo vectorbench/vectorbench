@@ -210,6 +210,10 @@ export const models = [
   // (both take effort max).
   { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', provider: 'OpenAI', via: 'openai', model: 'gpt-6.2-sol', effort: 'max' },
   { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', provider: 'OpenAI', via: 'openai', model: 'gpt-6.2-astra', effort: 'max' },
+  // Added by the owner on 11 December 2026, the day it reached the API and
+  // Codex (effort max). Its first drawing was asked on the API, on his word;
+  // the rest are drawn through Codex on the ChatGPT plan.
+  { id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', provider: 'OpenAI', via: 'openai', model: 'gpt-6.3-astra', effort: 'max' },
 
   // Added by name, outside the margin.
   { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', provider: 'Anthropic', via: 'anthropic', model: 'claude-sonnet-5-5', effort: 'xhigh' }, // 54.5

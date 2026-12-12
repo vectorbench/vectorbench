@@ -12,7 +12,8 @@ import { execFileSync } from 'node:child_process';
 const ZONE = 'vectorbench.ai';
 const ACCOUNT = 'cb8514eb0aef12522c8f46ebc8b6262c';
 const WORKER = 'vectorbench-mail';
-const ADDRESSES = ['admin@vectorbench.ai', 'hello@vectorbench.ai', 'sponsors@vectorbench.ai'];
+// news@ is subscribed to the labs' newsletters: the news tracker reads them from the mailbox (worker/track-news.js).
+const ADDRESSES = ['admin@vectorbench.ai', 'hello@vectorbench.ai', 'sponsors@vectorbench.ai', 'news@vectorbench.ai'];
 const FORWARD_TO = 'you@example.com';
 
 const token = execFileSync('wrangler', ['auth', 'token'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })

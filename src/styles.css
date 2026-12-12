@@ -617,6 +617,7 @@ a.credit-who:hover {
     'left right'
     'foot-left foot-right'
     'ballot ballot'
+    'check check'
     'judge judge';
   gap: 1.125rem var(--gap);
   width: max-content;
@@ -1190,13 +1191,13 @@ a.credit-who:hover {
 }
 
 /* The bot check (src/check.js). It takes no room unless Turnstile needs the
-   visitor to do something. */
+   visitor to do something. It sits in the bench between the vote and the
+   optional criteria, so it never drops out of view below them. */
 .check {
+  grid-area: check;
   display: flex;
   justify-content: center;
-  /* Centered under the drawings, not the window. */
-  width: min(100%, 2 * var(--plate) + var(--gap));
-  margin: 0.875rem 0 0;
+  min-width: 0;
 }
 
 .check[hidden] {
@@ -3497,6 +3498,7 @@ input:checked + .mark-box::after {
       'foot-left foot-left'
       'foot-right foot-right'
       'ballot ballot'
+      'check check'
       'judge judge';
   }
 }

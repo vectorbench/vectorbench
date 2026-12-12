@@ -24,11 +24,14 @@
 //                                          opens X's composer with it filled in (no sign-in: the link is the key)
 //   GET    /api/dash/drawings/<id>         a drawing's SVG, whatever its status (previews of what's waiting)
 //   POST   /api/dash/outreach/<id>         { status, note, due }: where a credits ask stands
+//   GET    /api/dash/push/key              notifications on the owner's devices (worker/push.js)
+//   POST   /api/dash/push/subscribe | unsubscribe | test
 
 import { seal, unseal } from './apply.js';
 import { DASH_PAGE } from './dash-page.js';
-import { POST_LIMIT, XError, createPost, intentUrl, uploadImage, weightedLength, xKeys } from './xsend.js';
+import { POST_LIMIT, XError, createPost, intentUrl, uploadImage, uploadVideo, weightedLength, xKeys } from './xsend.js';
 import { parsePostUrl } from './xpost.js';
+import { deviceCount, notifyOwner, publicKey, subscribe, unsubscribe } from './push.js';
 
 export const OWNER_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_TEXT = 4000; // room for a long post on a Premium account; the page shows the count
@@ -64,7 +67,7 @@ const PAGE_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
-  'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
 
 /** /dash for the owner; null for anyone else, who then gets the site's 404. */
@@ -95,7 +98,29 @@ export async function dashApi(request, url, env, ctx, h) {
   if (method === 'POST' && (match = path.match(/^\/media\/([0-9a-z-]{6,40})\/delete$/))) return detach(env, h, match[1]);
   if (method === 'GET' && (match = path.match(/^\/drawings\/([0-9A-Za-z_-]{4,60})$/))) return drawing(env, h, match[1]);
   if (method === 'POST' && (match = path.match(/^\/outreach\/([0-9a-z-]{2,60})$/))) return editOutreach(request, env, h, match[1]);
+  if (path.startsWith('/push/')) return push(request, env, h, method, path.slice('/push/'.length));
   throw missing();
+}
+
+/* Notifications --------------------------------------------------------------- */
+
+async function push(request, env, h, method, what) {
+  if (method === 'GET' && what === 'key') return h.json({ key: await publicKey(env), devices: await deviceCount(env) });
+  if (method !== 'POST' || !['subscribe', 'unsubscribe', 'test'].includes(what)) throw new h.HttpError(404, 'No such endpoint.');
+  if (what === 'test') {
+    const took = await notifyOwner(env, h.fetcher, { title: 'VectorBench desk', body: 'Notifications work. A reply draft from Grok Bot will look like this: tap it to post.', url: '/dash', tag: 'test' }, 1);
+    return h.json({ took, devices: await deviceCount(env) });
+  }
+  const data = await h.body(request);
+  if (what === 'unsubscribe') await unsubscribe(env, data);
+  else {
+    try {
+      await subscribe(env, data, request.headers.get('User-Agent'));
+    } catch (error) {
+      throw new h.HttpError(400, error.message);
+    }
+  }
+  return h.json({ devices: await deviceCount(env) });
 }
 
 /* Posts -------------------------------------------------------------------- */
@@ -261,7 +286,8 @@ export async function deliver(env, h, post) {
     for (const item of post.media) {
       const object = await env.MEDIA?.get(`x/${item.id}`);
       if (!object) throw new XError(`The picture “${item.name}” is missing. Take it off and send again.`);
-      mediaIds.push(await uploadImage(keys, { bytes: await object.arrayBuffer(), type: item.type, name: item.name }, h.fetcher));
+      const upload = String(item.type).startsWith('video/') ? uploadVideo : uploadImage;
+      mediaIds.push(await upload(keys, { bytes: await object.arrayBuffer(), type: item.type, name: item.name }, h.fetcher));
     }
     const sent = await createPost(keys, { text, mediaIds, quoteId: quoted?.id ?? null, replyTo: post.reply_to ?? null, handle: HANDLE }, h.fetcher);
     await env.DB.prepare(`UPDATE x_posts SET status = 'sent', x_id = ?, x_url = ?, sent_at = ?, updated_at = ? WHERE id = ?`)

@@ -48,7 +48,7 @@
 // the site's 200 KB limit, which nothing in the sandbox checked.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,7 +65,7 @@ import { PRICE_RATIO, VIA_CHECKED, keyOf, open } from '../harness/adapters/index
 import { draw } from '../harness/loop.mjs';
 import { estimate } from '../harness/prices.mjs';
 import { readLimits, resetsLeft, useReset } from '../harness/codex-account.mjs';
-import { HARNESS, firstLimits, firstRequest, limits, request, tool } from '../harness/request.mjs';
+import { HARNESS, firstLimits, firstRequest, limits, request, thirdLimits, tool } from '../harness/request.mjs';
 import { IMAGE, imageId as sandboxImageId, openSandbox } from '../harness/sandbox.mjs';
 import { ProviderError } from '../src/model-apis.js';
 import { cleanSvg } from '../worker/svg.js';
@@ -97,12 +97,17 @@ const probe = flag('probe');
 // Each version as it was: the request, the budget and the sandbox image.
 const VERSIONS = {
   1: { harness: { ...HARNESS, version: 1 }, request: firstRequest, limits: firstLimits, image: 'vectorbench-sandbox:3' },
+  // Version 3's runs had an hour by the wall clock; this one's clock leaves out paused time (harness/loop.mjs budgetClock).
+  3: { harness: { ...HARNESS, version: 3 }, request, limits: thirdLimits, image: IMAGE },
   [HARNESS.version]: { harness: HARNESS, request, limits, image: IMAGE },
 };
-const version = VERSIONS[option('harness') ?? HARNESS.version];
-if (!version) fail(`There is no harness version "${option('harness')}"; there are ${Object.keys(VERSIONS).join(' and ')}.`);
-const summaries = flag('summaries');
 const OUT = resolve(option('out') ?? join(ROOT, 'harness', probe ? 'probe' : 'trial'));
+// A folder of runs can hold to one version: a `harness-version` file in it is the default for --harness,
+// so a set begun under one version isn't finished under the next by a batch already running.
+const pinned = existsSync(join(OUT, 'harness-version')) ? readFileSync(join(OUT, 'harness-version'), 'utf8').trim() : undefined;
+const version = VERSIONS[option('harness') ?? pinned ?? HARNESS.version];
+if (!version) fail(`There is no harness version "${option('harness') ?? pinned}"; there are ${Object.keys(VERSIONS).join(', ')}.`);
+const summaries = flag('summaries');
 const onlyModels = list('model');
 const onlyPrompts = list('prompt');
 for (const id of onlyModels ?? []) if (!models.some((m) => m.id === id)) fail(`There is no model "${id}" in bench.config.mjs.`);
@@ -146,14 +151,16 @@ const routed = (model) => {
  * Codex run is not started only to be cut off by it: a run cut off is not an
  * answer and its work is lost. Sleeps until the fullest window resets.
  */
-// A run takes about a fifth of the 5-hour window, so one started above 80% is
-// likely to be cut off partway (a sleeping-fox run was, 18 Nov); a week's
-// window is only a few percent per run.
-// VB_CODEX_WEEK_STOP raises the week's stop, e.g. to 100 to use the plan up before it resets.
+// Since 12 Dec 2026 (the owner's call) runs start until a window is used up:
+// Codex lets a turn in flight finish, and a run the limit does cut off is not
+// counted as a try (it is asked again after the reset). Before then a run
+// waited at 80% of the 5-hour window, a fifth of which one run took.
+// VB_CODEX_SHORT_STOP and VB_CODEX_WEEK_STOP lower the stops (percent of the
+// 5-hour and weekly windows), e.g. to leave room for the plan's other users.
 // VB_CODEX_SPEND_RESETS=1 spends an earned rate-limit reset, if there is one,
 // once the week's window is used up, instead of waiting days for it.
 let resetSpent = false; // at most one per run of this script
-async function waitForPlan(say, nearlyFull = { short: 80, week: Number(process.env.VB_CODEX_WEEK_STOP) || 95 }) {
+async function waitForPlan(say, nearlyFull = { short: Number(process.env.VB_CODEX_SHORT_STOP) || 100, week: Number(process.env.VB_CODEX_WEEK_STOP) || 100 }) {
   for (;;) {
     let windows = [];
     let limits;
@@ -291,7 +298,7 @@ async function ask(prompt, model, renderer, imageId) {
         // Not an answer (no log is written, so it is asked again), but the run folder keeps what it got to.
         if (error.partial) {
           await saveRun(folder, error.partial);
-          await writeFile(join(folder, 'failed.json'), JSON.stringify({ askedAt, error: error.message, limit: Boolean(error.limit), replies: error.partial.replies, seconds: error.partial.seconds, usage: error.partial.usage, session: error.partial.session }, null, 2) + '\n');
+          await writeFile(join(folder, 'failed.json'), JSON.stringify({ askedAt, error: error.message, limit: Boolean(error.limit), replies: error.partial.replies, seconds: error.partial.seconds, pausedSeconds: error.partial.pausedSeconds, usage: error.partial.usage, session: error.partial.session }, null, 2) + '\n');
         }
         throw error;
       }
@@ -358,6 +365,8 @@ async function ask(prompt, model, renderer, imageId) {
         replies: result.replies,
         views: result.looks,
         seconds: result.seconds,
+        // Time the budget didn't count (the machine asleep, a request made again, a rate limit), and the wall clock's.
+        ...(result.pausedSeconds && { pausedSeconds: result.pausedSeconds, wallSeconds: result.wallSeconds }),
         usage,
         ...(result.probe && { probe: result.probe }),
         // What a Codex run had: Codex's version, what was changed in the model's catalog entry, and the first request as Codex sent it.

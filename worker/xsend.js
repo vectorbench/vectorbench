@@ -108,6 +108,33 @@ export async function uploadImage(keys, { bytes, type, name }, fetcher = fetch) 
   return String(id);
 }
 
+/**
+ * Uploads one video (an animated drawing's MP4) by X's chunked flow:
+ * initialize, append in 4 MB segments, finalize, then wait while X processes
+ * it. Returns the media id a post attaches it by.
+ */
+export async function uploadVideo(keys, { bytes, type }, fetcher = fetch, sleep = (ms) => new Promise((done) => setTimeout(done, ms))) {
+  const data = new Uint8Array(bytes);
+  const started = await call(keys, 'POST', '/2/media/upload/initialize', { media_type: type || 'video/mp4', total_bytes: data.byteLength, media_category: 'tweet_video' }, fetcher);
+  const id = started?.data?.id;
+  if (!id) throw new XError('X didn’t start the video upload.');
+  const SEGMENT = 4 * 1024 * 1024;
+  for (let at = 0, index = 0; at < data.byteLength; at += SEGMENT, index++) {
+    const form = new FormData();
+    form.append('segment_index', String(index));
+    form.append('media', new Blob([data.subarray(at, at + SEGMENT)], { type: 'application/octet-stream' }), 'chunk');
+    await call(keys, 'POST', `/2/media/upload/${encodeURIComponent(id)}/append`, form, fetcher);
+  }
+  let info = (await call(keys, 'POST', `/2/media/upload/${encodeURIComponent(id)}/finalize`, undefined, fetcher))?.data?.processing_info;
+  for (let checks = 0; info && info.state !== 'succeeded'; checks++) {
+    if (info.state === 'failed') throw new XError(`X couldn’t process the video: ${info.error?.message || 'no reason given'}.`);
+    if (checks >= 60) throw new XError('X was still processing the video after several minutes. Nothing was posted.');
+    await sleep(Math.min(10, Math.max(1, Number(info.check_after_secs) || 2)) * 1000);
+    info = (await call(keys, 'GET', `/2/media/upload?command=STATUS&media_id=${encodeURIComponent(id)}`, undefined, fetcher))?.data?.processing_info;
+  }
+  return String(id);
+}
+
 /** The account the keys act for: { id, username }. */
 export async function getMe(keys, fetcher = fetch) {
   const data = await call(keys, 'GET', '/2/users/me', undefined, fetcher);
@@ -119,6 +146,21 @@ export async function getMe(keys, fetcher = fetch) {
 export async function repostPost(keys, userId, postId, fetcher = fetch) {
   const data = await call(keys, 'POST', `/2/users/${encodeURIComponent(userId)}/retweets`, { tweet_id: String(postId) }, fetcher);
   if (data?.data?.retweeted !== true) throw new XError('X didn’t confirm the repost.');
+}
+
+/** An account by its handle: { id, username }. */
+export async function getUser(keys, handle, fetcher = fetch) {
+  const data = await call(keys, 'GET', `/2/users/by/username/${encodeURIComponent(handle)}`, undefined, fetcher);
+  if (!data?.data?.id) throw new XError(`X has no account @${handle}.`);
+  return { id: String(data.data.id), username: String(data.data.username ?? handle) };
+}
+
+/** Follows `targetId` as the account `userId`: 'following', or 'pending' when the account approves its followers. */
+export async function followUser(keys, userId, targetId, fetcher = fetch) {
+  const data = await call(keys, 'POST', `/2/users/${encodeURIComponent(userId)}/following`, { target_user_id: String(targetId) }, fetcher);
+  if (data?.data?.following === true) return 'following';
+  if (data?.data?.pending_follow === true) return 'pending';
+  throw new XError('X didn’t confirm the follow.');
 }
 
 /**

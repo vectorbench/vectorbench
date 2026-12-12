@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
+    <channel>
+        <title><![CDATA[OpenAI News]]></title>
+        <description><![CDATA[The OpenAI blog]]></description>
+        <link>https://openai.com/news</link>
+        <image>
+            <url>https://openai.com/apple-icon.png</url>
+            <title>OpenAI News</title>
+            <link>https://openai.com/news</link>
+        </image>
+        <generator>OpenAI</generator>
+        <lastBuildDate>Thu, 10 Dec 2026 10:32:54 GMT</lastBuildDate>
+        <atom:link href="https://openai.com/news/rss.xml" rel="self" type="application/rss+xml"/>
+        <language><![CDATA[en-US]]></language>
+        <item>
+            <title><![CDATA[OpenAI and Moonshot partner to introduce earlier interventions to help prevent violence-related harm]]></title>
+            <description><![CDATA[Learn how OpenAI and Moonshot are strengthening ChatGPT safeguards with in-chat warnings and temporary account pauses to help prevent violence-related harm.]]></description>
+            <link>https://openai.com/index/violence-interventions-in-chatgpt</link>
+            <guid isPermaLink="true">https://openai.com/index/violence-interventions-in-chatgpt</guid>
+            <category><![CDATA[Safety and Alignment]]></category>
+            <pubDate>Wed, 09 Dec 2026 18:00:00 GMT</pubDate>
+        </item>
+<item>
+            <title><![CDATA[How Mazda and OpenAI are rethinking automotive design with Astra]]></title>
+            <description><![CDATA[Mazda and OpenAI explore AI agents for automotive design, using simulations to test crash components, improve aerodynamics, and inform future research.]]></description>
+            <link>https://openai.com/index/mazda-openai-automotive-design-astra</link>
+            <guid isPermaLink="true">https://openai.com/index/mazda-openai-automotive-design-astra</guid>
+            <category><![CDATA[AI Adoption]]></category>
+            <pubDate>Wed, 09 Dec 2026 16:00:00 GMT</pubDate>
+        </item>
+<item>
+            <title><![CDATA[How much water and electricity does AI use?]]></title>
+            <description><![CDATA[New research estimates the energy, water and emissions used to answer ChatGPT and Codex queries. Explore the findings, methodology and limits.]]></description>
+            <link>https://openai.com/index/how-much-water-and-electricity-does-ai-use</link>
+            <guid isPermaLink="true">https://openai.com/index/how-much-water-and-electricity-does-ai-use</guid>
+            <category><![CDATA[Global Affairs]]></category>
+            <pubDate>Wed, 09 Dec 2026 09:00:00 GMT</pubDate>
+        </item>
+<item>
+            <title><![CDATA[Scaling a coordinated response to critical vulnerabilities]]></title>
+            <description><![CDATA[Learn how OpenAI uses Codex to coordinate vulnerability response, assess risks across software products, and test defenses before patches are available.]]></description>
+            <link>https://openai.com/index/vulnerability-response-with-ai</link>
+            <guid isPermaLink="true">https://openai.com/index/vulnerability-response-with-ai</guid>
+            <category><![CDATA[Security]]></category>
+            <pubDate>Tue, 08 Dec 2026 18:00:00 GMT</pubDate>
+        </item>
+<item>
+            <title><![CDATA[Perplexity builds and secures AI search with Codex and Daybreak]]></title>
+            <description><![CDATA[See how Perplexity users complete complex tasks with GPT-6 Astra and GPT-6 Sol, while its engineers build software with Codex and Daybreak.]]></description>
+            <link>https://openai.com/business/customer-stories/perplexity-builds-and-secures-codex</link>
+            <guid isPermaLink="true">https://openai.com/business/customer-stories/perplexity-builds-and-secures-codex</guid>
+            <category><![CDATA[Startup]]></category>
+            <pubDate>Tue, 08 Dec 2026 08:00:00 GMT</pubDate>
+        </item>
+<item>
+            <title><![CDATA[Millennium expands access to OpenAI models and expertise]]></title>
+            <description><![CDATA[Millennium is expanding access to ChatGPT and Codex under a multiyear agreement. OpenAI engineers will continue working with the investment firm’s teams.]]></description>
+            <link>https://openai.com/index/millennium-expands-openai-access</link>
+            <guid isPermaLink="true">https://openai.com/index/millennium-expands-openai-access</guid>
+            <category><![CDATA[Company]]></category>
+            <pubDate>Tue, 08 Dec 2026 05:00:00 GMT</pubDate>
+        </item>
+    </channel>
+</rss>

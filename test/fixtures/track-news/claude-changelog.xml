@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Claude changelog</title>
+    <link>https://claude.com/changelog</link>
+    <description>New features, improvements and fixes across Claude.</description>
+    <language>en</language>
+    <lastBuildDate>Wed, 09 Dec 2026 20:11:58 GMT</lastBuildDate>
+    <atom:link href="https://claude.com/changelog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>IP Allowlist API is now available in beta</title>
+      <link>https://claude.com/changelog/ip-allowlist-api-beta</link>
+      <guid>https://claude.com/changelog/ip-allowlist-api-beta</guid>
+      <pubDate>Wed, 09 Dec 2026 20:11:58 GMT</pubDate>
+    </item>
+<item>
+      <title>Explore is now in beta</title>
+      <link>https://claude.com/changelog/explore-is-now-in-beta</link>
+      <guid>https://claude.com/changelog/explore-is-now-in-beta</guid>
+      <pubDate>Wed, 09 Dec 2026 18:01:03 GMT</pubDate>
+    </item>
+<item>
+      <title>Centralized management is now generally available</title>
+      <link>https://claude.com/changelog/centralized-management-is-generally-available</link>
+      <guid>https://claude.com/changelog/centralized-management-is-generally-available</guid>
+      <pubDate>Wed, 09 Dec 2026 15:57:08 GMT</pubDate>
+    </item>
+<item>
+      <title>Microsoft 365 connector write tools turning on by default</title>
+      <link>https://claude.com/changelog/microsoft-365-write-tools-turning-on</link>
+      <guid>https://claude.com/changelog/microsoft-365-write-tools-turning-on</guid>
+      <pubDate>Wed, 09 Dec 2026 12:00:00 GMT</pubDate>
+    </item>
+<item>
+      <title>Security Center is now generally available</title>
+      <link>https://claude.com/changelog/security-center-is-generally-available</link>
+      <guid>https://claude.com/changelog/security-center-is-generally-available</guid>
+      <pubDate>Wed, 09 Dec 2026 12:00:00 GMT</pubDate>
+    </item>
+<item>
+      <title>The Plugins page is now available on Enterprise plans</title>
+      <link>https://claude.com/changelog/plugins-page-on-enterprise-plans</link>
+      <guid>https://claude.com/changelog/plugins-page-on-enterprise-plans</guid>
+      <pubDate>Tue, 08 Dec 2026 18:26:42 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

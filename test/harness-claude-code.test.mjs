@@ -241,3 +241,19 @@ test('Claude Code gets no API key, base URL or parent session settings, and no t
   assert.ok(args.includes('--strict-mcp-config'));
   assert.deepEqual(JSON.parse(after('--mcp-config')), { mcpServers: { vb: { type: 'http', url: 'http://127.0.0.1:1/mcp/abc' } } });
 });
+
+test('a request Claude Code makes again (api_retry) doesn\'t count against the time budget', async () => {
+  let now = 0;
+  const run = session({ tool, sandbox: fakeSandbox(), limits, say: () => {}, end: () => {}, clock: () => now });
+  run.handle(init());
+  now = 2 * 60000;
+  run.handle({ type: 'system', subtype: 'api_retry', attempt: 1, max_retries: 7, retry_delay_ms: 520, error_status: 529, error: 'overloaded' });
+  now = 32 * 60000;
+  for (const event of reply({ calls: [['toolu_a', 'echo 1']] })) run.handle(event);
+  now = 33 * 60000;
+  const answer = await run.call({ id: 'toolu_a', input: { command: 'echo 1' } });
+  assert.match(answer.text, /minute 2 of 60\]$/);
+  const out = run.outcome();
+  assert.equal(out.seconds, 180);
+  assert.deepEqual(out.pausedSeconds, { retry: 1800 });
+});

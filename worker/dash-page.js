@@ -15,6 +15,10 @@ export const DASH_PAGE = String.raw`<!doctype html>
 <meta name="robots" content="noindex, nofollow">
 <title>Desk · VectorBench</title>
 <link rel="icon" href="/favicon.ico">
+<link rel="manifest" href="/dash.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VB desk">
 <style>
 :root {
   --void: #000; --deck: #070b14; --deck-hi: #0c1322; --ink: #eef2fa; --dust: #8c95a8; --faint: #5b6478; --beam: #a9c8ff; --flare: #f6f9ff;
@@ -181,6 +185,7 @@ textarea:focus { outline: none; }
     <span class="spacer"></span>
     <a class="btn" href="/" target="_blank" rel="noopener">Site</a>
     <a class="btn" href="https://x.com/VectorBench" target="_blank" rel="noopener">@VectorBench</a>
+    <button class="btn" id="notify" type="button" hidden title="Each reply draft Grok Bot holds is sent to this device; tap it to post">Notify this device</button>
     <button class="btn" id="refresh" type="button">Refresh</button>
   </header>
 
@@ -825,6 +830,59 @@ textarea:focus { outline: none; }
       renderPosts();
     }).catch(function (error) { $('stamp').textContent = error.message; });
   }
+
+  /* Notifications on this device (worker/push.js) ------------------------ */
+
+  function pushSetup() {
+    var btn = $('notify');
+    var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      // An iPhone only offers notifications to a page added to the Home Screen.
+      if (/iPhone|iPad/.test(navigator.userAgent) && !standalone) {
+        btn.hidden = false;
+        btn.textContent = 'Alerts: add to Home Screen first';
+        btn.addEventListener('click', function () { toast('Share, then Add to Home Screen. Open the desk from there and tap Notify.'); });
+      }
+      return;
+    }
+    var key = function (text) {
+      var s = text.replace(/-/g, '+').replace(/_/g, '/');
+      var bin = atob(s + '===='.slice(0, (4 - s.length % 4) % 4));
+      return Uint8Array.from(bin, function (c) { return c.charCodeAt(0); });
+    };
+    var label = function (on) { btn.textContent = on ? 'Notifying this device ✓' : 'Notify this device'; btn.dataset.on = on ? '1' : ''; };
+    btn.hidden = false;
+    navigator.serviceWorker.register('/dash-sw.js').then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (sub) {
+        label(Boolean(sub) && Notification.permission === 'granted');
+        // Kept current on the server, in case the browser renewed it.
+        if (sub && Notification.permission === 'granted') api('POST', '/push/subscribe', sub.toJSON()).catch(function () {});
+      });
+    }).catch(function () { btn.hidden = true; });
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      navigator.serviceWorker.ready.then(function (reg) {
+        if (btn.dataset.on) {
+          return reg.pushManager.getSubscription().then(function (sub) {
+            if (!sub) return;
+            return api('POST', '/push/unsubscribe', { endpoint: sub.endpoint }).then(function () { return sub.unsubscribe(); });
+          }).then(function () { label(false); toast('This device won’t be notified.'); });
+        }
+        return Notification.requestPermission().then(function (answer) {
+          if (answer !== 'granted') throw new Error('Notifications are blocked for this site in the browser’s settings.');
+          return api('GET', '/push/key');
+        }).then(function (data) {
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(data.key) });
+        }).then(function (sub) {
+          return api('POST', '/push/subscribe', sub.toJSON());
+        }).then(function () {
+          label(true);
+          return api('POST', '/push/test', {});
+        }).then(function (data) { toast(data.took ? 'On. A test notification is on its way.' : 'On, but the test didn’t arrive. Try again.'); });
+      }).catch(function (error) { toast(error.message); }).then(function () { btn.disabled = false; });
+    });
+  }
+  pushSetup();
 
   $('refresh').addEventListener('click', function () { load(); });
   setInterval(function () { if (!document.hidden) load(true); }, 60000);

@@ -44,6 +44,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ProviderError } from '../src/model-apis.js';
 import { answerRpc, serve, session } from './claude-code.mjs';
+import { budgetWatchdog } from './loop.mjs';
 
 const SERVER = 'vb';
 const GRACE_MINUTES = 30;
@@ -175,7 +176,7 @@ export async function drawWithGrokBuild({ model, effort, text, tool, sandbox, li
   const run = session({ tool, sandbox, limits, say: (said) => (next = said), end: stop, agent: GROK_BUILD });
   const server = await serve((message) => answerRpc(message, { tool, call: run.call }));
   await writeFile(join(home, 'config.toml'), config({ mcpUrl: server.url, limits }));
-  const watchdog = setTimeout(() => run.fail(new ProviderError(`Grok Build was still going ${GRACE_MINUTES} minutes past the time budget`)), (limits.minutes + GRACE_MINUTES) * 60000);
+  const cancelWatchdog = budgetWatchdog(run.budget, (limits.minutes + GRACE_MINUTES) * 60000, () => run.fail(new ProviderError(`Grok Build was still going ${GRACE_MINUTES} minutes past the time budget`)));
 
   let stderr = '';
   let turn = 0;
@@ -228,7 +229,8 @@ export async function drawWithGrokBuild({ model, effort, text, tool, sandbox, li
       closed = await ask(said, true);
     }
   } finally {
-    clearTimeout(watchdog);
+    cancelWatchdog();
+    run.budget.stop();
     await server.close();
     await rm(home, { recursive: true, force: true });
   }

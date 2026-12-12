@@ -1,0 +1,26 @@
+# Release notes
+
+Source: /resources/release-notes
+
+> The latest updates, improvements, and fixes from Mistral AI.
+
+## December 2026
+
+- 2026-12-03 — [Vibe Slides: generate, refine and deliver PowerPoint decks in Vibe Work](/llms/resources/release-notes/vibe-slides-public-preview/llms.txt) (What's new · Vibe Work)
+- 2026-12-03 — [Workflows SDK v4](/llms/resources/release-notes/2026-12-03-workflows-sdk-v4/llms.txt) (What's new · Studio)
+
+## November 2026
+
+- 2026-11-17 — [Vibe Desktop: Work and Code in one app](/llms/resources/release-notes/2026-11-17-vibe-desktop/llms.txt) (What's new · Vibe Work, Vibe Code)
+- 2026-11-05 — [Build datasets from production telemetry](/llms/resources/release-notes/2026-11-05-build-datasets-from-production-telemetry/llms.txt) (What's new · Studio)
+- 2026-11-05 — [HTTP API connectors: connect any web API](/llms/resources/release-notes/2026-11-05-http-api-connectors-connect-any-web-api/llms.txt) (What's new · Studio)
+- 2026-11-05 — [Managed Agents: write an agent once, run it anywhere](/llms/resources/release-notes/2026-11-05-managed-agents-write-an-agent-once-run-it-anywhere/llms.txt) (What's new · Studio, API)
+- 2026-11-05 — [Managed datasets for evaluations](/llms/resources/release-notes/2026-11-05-managed-datasets-for-evaluations/llms.txt) (What's new · Studio)
+- 2026-11-05 — [Mistral Apps CLI: scaffold, develop, and deploy Studio apps](/llms/resources/release-notes/2026-11-05-mistral-apps-cli-scaffold-develop-and-deploy-studio-apps/llms.txt) (What's new · Studio)
+- 2026-11-05 — [Offline evaluations with the Evaluation SDK](/llms/resources/release-notes/2026-11-05-offline-evaluations-with-the-evaluation-sdk/llms.txt) (What's new · Studio)
+- 2026-11-05 — [Online evaluations: catch regressions on live traffic](/llms/resources/release-notes/2026-11-05-online-evaluations-catch-regressions-on-live-traffic/llms.txt) (What's new · Studio)
+- 2026-11-05 — [Studio apps in Vibe Code Web](/llms/resources/release-notes/2026-11-05-studio-apps-in-vibe-code-web/llms.txt) (What's new · Studio)
+- 2026-11-05 — [Tracing for managed agents](/llms/resources/release-notes/2026-11-05-tracing-for-managed-agents/llms.txt) (What's new · Studio)
+- 2026-11-05 — [Webhooks and triggers: react to events in your tools](/llms/resources/release-notes/2026-11-05-webhooks-and-triggers-react-to-events-in-your-tools/llms.txt) (What's new · Studio)
+- 2026-11-05 — [Workflow builder: describe your automation in natural language](/llms/resources/release-notes/2026-11-05-workflow-builder-describe-your-automation-in-natural-language/llms.txt) (What's new · Studio)
+

@@ -1,0 +1,70 @@
+# Gemini API & AI Studio Documentation
+
+> Official developer documentation for Google AI Studio, the Gemini API, and the Google GenAI SDKs.
+
+## How agents should use this documentation
+- **Canonical SDK:** Always use `google-genai` (`pip install google-genai` or `npm install @google/genai`). Never generate code using deprecated packages like `google-generativeai` or `@google/generative-ai`.
+- **API Choice:** Use the Interactions API (`client.interactions`) as the default across all workflows. `generateContent` is still supported for existing integrations, but is considered a legacy API.
+- **Markdown Pages:** Every documentation page is available as clean markdown by appending `.md` to the URL.
+- **Page Versions:** Pages labeled `(generateContent)` cover the legacy `generateContent` API, and pages labeled `(v1)` are the stable v1 API reference. Unlabeled pages cover the Interactions API and the v1beta API reference.
+
+## Agent setup & developer tooling
+- [Coding agent setup](https://aistudio.google.com/docs/coding-agents.md): Configure Cursor, Claude Code, Antigravity, and other coding assistants.
+- [Gemini skills repository](https://github.com/google-gemini/gemini-skills): Portable agent skills (`gemini-api-dev`, `gemini-live-api-dev`, `gemini-omni-flash-api`, `gemini-api-cli`) for coding assistants.
+- [Gemini API CLI (`gemini-api`)](https://aistudio.google.com/docs/cli.md): Stateless CLI to generate text and media, analyze files, and run managed agents from the shell (https://github.com/google-gemini/gemini-api-cli).
+- [Gemini API plugin](https://github.com/google-gemini/gemini-skills): Bundled plugin with skills, subagents, and hooks for Claude Code and Antigravity.
+- [Gemini Docs MCP server](https://gemini-api-docs-mcp.dev): Model Context Protocol server providing live documentation search (`npx add-mcp "https://gemini-api-docs-mcp.dev"`).
+
+## Get started
+- [Overview](https://aistudio.google.com/docs.md): Build apps and agents with Gemini, Gemini Decision 1, Nano Banana, Gemini Omni, and Lyria using the Gemini API documentation and reference.
+- [Overview (generateContent)](https://aistudio.google.com/docs.md?generate-content=true): Build apps and agents with Gemini, Gemini Decision 1, Nano Banana, Gemini Omni, and Lyria using the Gemini API documentation and reference.
+- [Get started](https://aistudio.google.com/docs/get-started.md): Get started with the Gemini API for Developers using the Interactions API
+- [Get started (generateContent)](https://aistudio.google.com/docs/get-started.md?generate-content=true): Get started with the Gemini API for Developers using generateContent
+- [API keys](https://aistudio.google.com/docs/api-key.md): Get your Gemini API key and start building in less than 5 minutes using the Interactions API.
+- [API keys (generateContent)](https://aistudio.google.com/docs/api-key.md?generate-content=true): Get your Gemini API key and start building in less than 5 minutes.
+- [Pricing](https://aistudio.google.com/docs/pricing.md): Gemini Developer API Pricing
+- [Coding agent setup](https://aistudio.google.com/docs/coding-agents.md): Use Gemini API skills, MCP tools, plugins, and machine-readable documentation to help your coding agent write accurate Gemini code.
+- [Agent setup prompt](https://aistudio.google.com/docs/agent-setup-prompt.md): Step-by-step setup instructions for AI coding agents to configure the Gemini API, MCP server, agent skills, machine-readable docs, and SDKs.
+- [API CLI](https://aistudio.google.com/docs/cli.md): Give coding agents, shell scripts, and CI pipelines a stateless CLI to generate text and media, analyze files, and run Gemini managed agents.
+
+## Models
+- [All models](https://aistudio.google.com/docs/models.md): Learn about all of Google's most advanced AI models
+- [Choosing a model](https://aistudio.google.com/docs/choosing-a-model.md): Compare Gemini models across reasoning depth, speed, cost, and modality to pick the right model for your workload.
+- [Gemini 4 Neon](https://aistudio.google.com/docs/whats-new-gemini-4-neon.md): Learn what's new in Gemini 4 Neon (gemini-4-neon), bringing frontier-level intelligence with fast end-to-end task completion across complex software engineering, knowledge work, and science workflows.
+- [Gemini 4 Neon (generateContent)](https://aistudio.google.com/docs/whats-new-gemini-4-neon.md?generate-content=true): Learn what's new in Gemini 4 Neon (gemini-4-neon), bringing frontier-level intelligence with fast end-to-end task completion across complex software engineering, knowledge work, and science workflows.
+- [Gemini 4 Carbon](https://aistudio.google.com/docs/whats-new-gemini-4-carbon.md): Learn what's new in Gemini 4 Carbon (gemini-4-carbon), Google's latest Gemini 4 model featuring a 1M shared context window, long decode, pricing, and API migration guidance.
+- [Gemini 4 Carbon (generateContent)](https://aistudio.google.com/docs/whats-new-gemini-4-carbon.md?generate-content=true): Learn what's new in Gemini 4 Carbon (gemini-4-carbon), Google's latest Gemini 4 model featuring a 1M shared context window, long decode, pricing, and API migration guidance.
+- [Gemini 4 Hydrogen](https://aistudio.google.com/docs/whats-new-gemini-4-hydrogen.md): Learn what's new in Gemini 4 Hydrogen (gemini-4-hydrogen), bringing cutting-edge intelligence to everyone, with speed and efficiency for everyday coding and agentic workflows.
+- [Gemini 4 Hydrogen (generateContent)](https://aistudio.google.com/docs/whats-new-gemini-4-hydrogen.md?generate-content=true): Learn what's new in Gemini 4 Hydrogen (gemini-4-hydrogen), bringing cutting-edge intelligence to everyone, with speed and efficiency for everyday coding and agentic workflows.
+- [Latest Gemini models](https://aistudio.google.com/docs/latest-model.md): Compare the latest Gemini models across text, code, images, video, and audio, run a quickstart, and connect your coding agent.
+- [Latest Gemini models (generateContent)](https://aistudio.google.com/docs/latest-model.md?generate-content=true): Compare the latest Gemini models across text, code, images, video, and audio, run a quickstart, and connect your coding agent.
+- [What's new in Gemini 4 Argon](https://aistudio.google.com/docs/whats-new-gemini-4-argon.md): Reference for Gemini 4 Argon (gemini-4-argon), a deprecated Gemini 4 frontier reasoning model that routes to Gemini 4 Carbon starting December 15, 2026. Covers the 1M shared context window, long decode, pricing, and API details.
+- [What's new in Gemini 4 Argon (generateContent)](https://aistudio.google.com/docs/whats-new-gemini-4-argon.md?generate-content=true): Reference for Gemini 4 Argon (gemini-4-argon), a deprecated Gemini 4 frontier reasoning model that routes to Gemini 4 Carbon starting December 15, 2026. Covers the 1M shared context window, long decode, pricing, and API details.
+- [What's new in Gemini 3.8](https://aistudio.google.com/docs/whats-new-gemini-3.8.md): Learn about what's new in Gemini 3.8 Flash, including model capabilities, API changes, and migration guidance.
+- [What's new in Gemini 3.8 (generateContent)](https://aistudio.google.com/docs/whats-new-gemini-3.8.md?generate-content=true): Learn about what's new in Gemini 3.8 Flash, including model capabilities, API changes, and migration guidance.
+- [What's new in Gemini 3.6 and 3.5 Flash-Lite](https://aistudio.google.com/docs/whats-new-gemini-3.6.md): Learn about what's new in Gemini 3.6 Flash and Gemini 3.5 Flash-Lite, including model capabilities, API changes, and migration guidance.
+- [What's new in Gemini 3.6 and 3.5 Flash-Lite (generateContent)](https://aistudio.google.com/docs/whats-new-gemini-3.6.md?generate-content=true): Learn about what's new in Gemini 3.6 Flash and Gemini 3.5 Flash-Lite, including model capabilities, API changes, and migration guidance.
+- [What's new in Gemini 3.7](https://aistudio.google.com/docs/whats-new-gemini-3.7.md): Learn about what's new in Gemini 3.7 Flash, including model capabilities, API changes, and migration guidance.
+- [What's new in Gemini 3.7 (generateContent)](https://aistudio.google.com/docs/whats-new-gemini-3.7.md?generate-content=true): Learn about what's new in Gemini 3.7 Flash, including model capabilities, API changes, and migration guidance.
+- [What's new in Gemini 3.5](https://aistudio.google.com/docs/whats-new-gemini-3.5.md): Learn about the new features and migration guidance for Gemini 3.5 Flash.
+- [What's new in Gemini 3.5 (generateContent)](https://aistudio.google.com/docs/whats-new-gemini-3.5.md?generate-content=true): Learn about the new features and migration guidance for Gemini 3.5 Flash.
+- [Gemini 4 Live](https://aistudio.google.com/docs/models/gemini-4-live.md): Learn about Gemini 4 Live, our real-time multimodal audio model with configurable thinking levels, over 2,000 preset voices, and Proactive Video.
+- [Gemini 4 Live Translate](https://aistudio.google.com/docs/models/gemini-4-live-translate.md): Learn about Gemini 4 Live Translate, our real-time speech-to-speech translation model supporting over 70 languages and 2,000+ preset voices.
+- [Gemini 4 Neon specs](https://aistudio.google.com/docs/models/gemini-4-neon.md): Explore Gemini 4 Neon (gemini-4-neon), bringing frontier-level intelligence with fast end-to-end task completion across complex software engineering, knowledge work, and science workflows.
+- [Gemini 4 Hydrogen specs](https://aistudio.google.com/docs/models/gemini-4-hydrogen.md): Explore Gemini 4 Hydrogen (gemini-4-hydrogen), bringing cutting-edge intelligence to everyone, with speed and efficiency for everyday coding and agentic workflows.
+- [Gemini 4 Carbon specs](https://aistudio.google.com/docs/models/gemini-4-carbon.md): Explore Gemini 4 Carbon (gemini-4-carbon), Google's latest Gemini 4 model for coding, reasoning, science, and agents, featuring a 1M context window and long decode.
+- [Gemini 4 Argon](https://aistudio.google.com/docs/models/gemini-4-argon.md): Reference for Gemini 4 Argon (gemini-4-argon), a deprecated Gemini 4 frontier reasoning model that routes to Gemini 4 Carbon starting December 15, 2026.
+- [Gemini Nano Banana 3](https://aistudio.google.com/docs/models/gemini-nano-banana-3.md): Learn about Gemini Nano Banana 3, Google's image generation and editing model with native alpha transparency, layer decomposition, and object segmentation.
+- [Gemini Nano Banana 2.1](https://aistudio.google.com/docs/models/gemini-nano-banana-2.1.md): Learn about Gemini Nano Banana 2.1 from Google
+- [Gemini 3.1 Flash image (Nano Banana 2)](https://aistudio.google.com/docs/models/gemini-3.1-flash-image.md): Learn about Gemini 3.1 Flash Image from Google
+- [Gemini 3.1 Pro preview](https://aistudio.google.com/docs/models/gemini-3.1-pro-preview.md): Learn about Gemini 3.1 Pro Preview from Google
+- [Gemini 3 Pro preview](https://aistudio.google.com/docs/models/gemini-3-pro-preview.md): Learn about Gemini 3 Pro Preview from Google
+- [Gemini 3 Pro image (Nano Banana Pro)](https://aistudio.google.com/docs/models/gemini-3-pro-image.md): Learn about Gemini 3 Pro Image from Google
+- [Gemini 3.8 Flash](https://aistudio.google.com/docs/models/gemini-3.8-flash.md): Learn about Gemini 3.8 Flash from Google
+- [Gemini 3.8 Flash TTS](https://aistudio.google.com/docs/models/gemini-3.8-flash-tts.md): Learn about the Gemini 3.8 Flash TTS model from Google, including when to use it and how to migrate from earlier TTS models.
+- [Gemini 3.8 Flash-Lite TTS](https://aistudio.google.com/docs/models/gemini-3.8-flash-lite-tts.md): Learn about the Gemini 3.8 Flash-Lite TTS model from Google, including when to use it and how to migrate from earlier TTS models.
+- [Gemini 3.8 Live](https://aistudio.google.com/docs/models/gemini-3.8-live.md): Learn about Gemini 3.8 Live, our flagship low-latency audio-to-audio model for real-time multimodal dialogue.
+- [Gemini 3.8 Live Extended Thinking](https://aistudio.google.com/docs/models/gemini-3.8-live-extended-thinking.md): Learn about Gemini 3.8 Live Extended Thinking, our Live API model engineered for complex reasoning and asynchronous tool orchestration.
+- [Gemini 3.7 Flash](https://aistudio.google.com/docs/models/gemini-3.7-flash.md): Learn about Gemini 3.7 Flash from Google
+- [Gemini 3.6 Flash](https://aistudio.google.com/docs/models/gemini-3.6-flash.md): Learn about Gemini 3.6 Flash from Google
+- [Gemini 3.5 Flash](https://aistudio.google.com/docs/models/gemini-3.5-flash.md): Learn about Gemini 3.5 Flash from Google

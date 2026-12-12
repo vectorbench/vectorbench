@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+    
+  <url>
+    <loc>https://openrouter.ai/docs/agent-sdk/agent-migration</loc>
+    <lastmod>2026-11-23T18:24:43.383Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/agent-sdk/call-model/api-reference</loc>
+    <lastmod>2026-11-11T22:08:38.680Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/agent-sdk/call-model/async-tools</loc>
+    <lastmod>2026-11-19T18:24:46.387Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/agent-sdk/call-model/doom-loop-detection</loc>
+    <lastmod>2026-11-25T17:20:47.736Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/agent-sdk/call-model/dynamic-parameters</loc>
+    <lastmod>2026-12-02T23:26:18.977Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/agent-sdk/call-model/examples/skills-loader</loc>
+    <lastmod>2026-11-25T17:20:47.736Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/agent-sdk/call-model/examples/weather-tool</loc>
+    <lastmod>2026-11-25T17:20:47.736Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/agent-sdk/call-model/items</loc>
+    <lastmod>2026-12-02T23:26:18.977Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/agent-sdk/call-model/lifecycle-hooks</loc>
+    <lastmod>2026-12-02T23:26:18.977Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/agent-sdk/call-model/mcp-tools</loc>
+    <lastmod>2026-11-25T17:20:47.736Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/agent-sdk/call-model/message-formats</loc>
+    <lastmod>2026-11-25T17:20:47.736Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/agent-sdk/call-model/next-turn-params</loc>
+    <lastmod>2026-11-25T17:20:47.736Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/alphadecisions/submit-a-decisions-request</loc>
+    <lastmod>2026-12-10T09:22:51.640Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/alphaextractions/submit-an-extractions-request</loc>
+    <lastmod>2026-12-10T09:22:51.656Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/analytics/get-available-analytics-metrics-and-dimensions</loc>
+    <lastmod>2026-12-10T09:22:51.606Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/analytics/get-user-activity-grouped-by-endpoint</loc>
+    <lastmod>2026-12-10T09:22:51.589Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/analytics/query-analytics-data</loc>
+    <lastmod>2026-12-10T09:22:51.623Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/anthropic-messages/create-a-message</loc>
+    <lastmod>2026-12-10T09:22:53.381Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/api-keys/create-a-new-api-key</loc>
+    <lastmod>2026-12-10T09:22:53.318Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/api-keys/delete-an-api-key</loc>
+    <lastmod>2026-12-10T09:22:53.350Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/api-keys/get-a-single-api-key</loc>
+    <lastmod>2026-12-10T09:22:53.333Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key</loc>
+    <lastmod>2026-12-10T09:22:53.289Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/api-keys/list-api-keys</loc>
+    <lastmod>2026-12-10T09:22:53.304Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/api-keys/update-an-api-key</loc>
+    <lastmod>2026-12-10T09:22:53.365Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/batch/cancel-a-batch</loc>
+    <lastmod>2026-12-10T09:22:51.899Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/batch/create-a-batch</loc>
+    <lastmod>2026-12-10T09:22:51.852Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/batch/delete-a-batch</loc>
+    <lastmod>2026-12-10T09:22:51.884Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/batch/get-a-batch</loc>
+    <lastmod>2026-12-10T09:22:51.867Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/batch/get-batch-results</loc>
+    <lastmod>2026-12-10T09:22:51.916Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/batch/list-batches</loc>
+    <lastmod>2026-12-10T09:22:51.837Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/benchmarks/list-benchmarks</loc>
+    <lastmod>2026-12-10T09:22:51.933Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/byok/create-a-byok-provider-credential</loc>
+    <lastmod>2026-12-10T09:22:51.968Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/byok/delete-a-byok-provider-credential</loc>
+    <lastmod>2026-12-10T09:22:52.000Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/byok/get-a-byok-provider-credential</loc>
+    <lastmod>2026-12-10T09:22:51.985Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/byok/list-byok-provider-credentials</loc>
+    <lastmod>2026-12-10T09:22:51.951Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/byok/update-a-byok-provider-credential</loc>
+    <lastmod>2026-12-10T09:22:52.015Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion</loc>
+    <lastmod>2026-12-10T09:22:52.030Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/classifications/task-classification-market-share</loc>
+    <lastmod>2026-12-10T09:22:52.045Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/containers/download-container-file-content</loc>
+    <lastmod>2026-12-10T09:22:52.094Z</lastmod>
+  </url>
+<url>
+    <loc>https://openrouter.ai/docs/api/api-reference/containers/list-container-files</loc>
+    <lastmod>2026-12-10T09:22:52.062Z</lastmod>
+  </url>
+</urlset>

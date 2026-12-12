@@ -1,6 +1,6 @@
 {
   "name": "vectorbench",
-  "version": "3.1.3",
+  "version": "4.0.0",
   "description": "Draw VectorBench's SVG prompts with your own model, in the same sandbox as the benchmark at vectorbench.ai",
   "homepage": "https://vectorbench.ai",
   "repository": {
@@ -57,6 +57,9 @@
     "turnstile:setup": "node --disable-warning=ExperimentalWarning scripts/turnstile-setup.mjs",
     "mail": "node scripts/mail.mjs",
     "mail:setup": "node scripts/mail-setup.mjs",
+    "secret:drop": "node scripts/secret-drop.mjs",
+    "signals": "node scripts/signals.mjs",
+    "track:keys": "node scripts/track-keys.mjs",
     "mail:deploy": "cd workers/mail && wrangler d1 migrations apply vectorbench-mail --remote && wrangler deploy",
     "www:deploy": "cd workers/www && wrangler deploy",
     "share:videos": "node scripts/share-videos.mjs --missing",

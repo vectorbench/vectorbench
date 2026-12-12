@@ -107,7 +107,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ProviderError } from '../src/model-apis.js';
 import { describe, readLimits } from './codex-account.mjs';
-import { budgetLine, resultText } from './loop.mjs';
+import { budgetClock, budgetLine, budgetWatchdog, resultText, timeSpent } from './loop.mjs';
 import { noCommand } from './request.mjs';
 
 const bin = () => process.env.CODEX_BIN || 'codex';
@@ -412,7 +412,9 @@ export function requestLine(line) {
  * `say(text)` starts a turn with a user message.
  */
 export function session({ tool, sandbox, limits, say, end, text = null, clock = Date.now }) {
-  const startedAt = clock();
+  const budget = budgetClock({ now: clock });
+  let requestedAt = budget.elapsed(); // when the request being answered was sent
+  let resumeRetry = null; // set while Codex waits to send a request again
   const replies = [];
   const owners = new Map(); // call id → its reply
   const raw = [];
@@ -448,7 +450,7 @@ export function session({ tool, sandbox, limits, say, end, text = null, clock = 
   // The loop's check before it asks again.
   const overBudget = () => {
     if (replies.length >= limits.replies) finish('replies');
-    else if (clock() - startedAt >= limits.minutes * 60000) finish('time');
+    else if (budget.elapsed() >= limits.minutes * 60000) finish('time');
     return Boolean(exit);
   };
 
@@ -537,7 +539,7 @@ export function session({ tool, sandbox, limits, say, end, text = null, clock = 
     const refused = reply.items.some((item) => item.type === 'message' && (item.content ?? []).some((part) => part.type === 'refusal'));
     reply.ended = refused ? 'refused' : reply.all.length ? 'calls' : 'complete';
     reply.calls = reply.ended === 'calls' ? reply.all : [];
-    reply.budget = budgetLine(reply.n, startedAt, limits, clock());
+    reply.budget = budgetLine(reply.n, 0, limits, budget.elapsed());
     raw.push({ type: 'reply', id: reply.id, usage: reply.counts, output: reply.items.map(forLog) });
 
     if (refused) return finish('refused');
@@ -576,6 +578,8 @@ export function session({ tool, sandbox, limits, say, end, text = null, clock = 
       return failure;
     },
     fail,
+    /** The run's budget clock (loop.mjs budgetClock). */
+    budget,
 
     /** One notification from the app-server. */
     handle(message) {
@@ -598,6 +602,12 @@ export function session({ tool, sandbox, limits, say, end, text = null, clock = 
           plan.limits = { rateLimits: params.rateLimits };
           return;
         case 'error':
+          // Codex lost the response and will ask again: the lost attempt and the wait don't count.
+          if (params.willRetry && !resumeRetry) {
+            budget.add('retry', budget.elapsed() - requestedAt);
+            resumeRetry = budget.pause('retry');
+          }
+          return raw.push({ type: message.method, ...params });
         case 'warning':
         case 'configWarning':
         case 'deprecationNotice':
@@ -611,6 +621,9 @@ export function session({ tool, sandbox, limits, say, end, text = null, clock = 
     /** One request Codex logged sending (`body` null: it was compressed). The first is checked against what we mean to send. */
     request(url, body) {
       sent.requests += 1;
+      resumeRetry?.();
+      resumeRetry = null;
+      requestedAt = budget.elapsed();
       if (!body) sent.unread += 1;
       if (sent.first || !body) return;
       sent.first = requestRecord(url, body);
@@ -693,7 +706,7 @@ export function session({ tool, sandbox, limits, say, end, text = null, clock = 
         exit,
         replies: replies.length,
         looks,
-        seconds: Math.round((clock() - startedAt) / 1000),
+        ...timeSpent(budget),
         usage,
         responseIds: replies.map((reply) => reply.id).filter(Boolean),
         servedModel,
@@ -820,7 +833,7 @@ export async function drawWithCodex({ model, effort, text, tool, sandbox, limits
     const say = (said) =>
       rpc('turn/start', { threadId, input: [{ type: 'text', text: said, text_elements: [] }] }).catch((error) => run.fail(error));
     const run = session({ tool, sandbox, limits, say, end: stop, text });
-    const watchdog = setTimeout(() => run.fail(new ProviderError(`Codex was still going ${GRACE_MINUTES} minutes past the time budget`)), (limits.minutes + GRACE_MINUTES) * 60000);
+    const cancelWatchdog = budgetWatchdog(run.budget, (limits.minutes + GRACE_MINUTES) * 60000, () => run.fail(new ProviderError(`Codex was still going ${GRACE_MINUTES} minutes past the time budget`)));
 
     let stderr = '';
     const closed = new Promise((done) => {
@@ -893,7 +906,8 @@ export async function drawWithCodex({ model, effort, text, tool, sandbox, limits
       run.fail(error instanceof ProviderError ? error : new ProviderError(error.message));
     }
     const ended = await closed;
-    clearTimeout(watchdog);
+    cancelWatchdog();
+    run.budget.stop();
 
     // Everything the run made, whether or not it is an answer.
     const made = async () => {

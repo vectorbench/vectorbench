@@ -1,0 +1,60 @@
+# Welcome to Mistral Documentation
+
+> All our documentation in your hands: build, customize, and deploy AI, your way
+
+Each link points to the Markdown version of the page.
+The full content of the documentation is available at /llms-full.txt, and for each section in its own llms-full.txt file.
+
+## Admin overview
+
+Full content of this section: /llms/admin/llms-full.txt
+
+- [Admin overview](/llms/admin/llms.txt): Understand how the Admin Panel organizes your Organization, Workspaces, and members, and where to manage access, usage, and policies.
+- [Admin API overview](/llms/admin/admin-api/llms.txt): Manage your Organization programmatically: users, groups, Workspaces, API keys, limits, usage, and audit logs.
+  - [API reference](/llms/admin/admin-api/api-reference/llms.txt): Admin API endpoint reference generated from the OpenAPI specification.
+  - [Authentication and Admin API keys](/llms/admin/admin-api/authentication/llms.txt): How Admin API keys work, where to create them, and how to authenticate requests.
+  - [Manage groups and roles with the Admin API](/llms/admin/admin-api/manage-groups-roles/llms.txt): Create user groups, manage membership and Workspace assignments, and list roles with the Admin API.
+  - [Manage users with the Admin API](/llms/admin/admin-api/manage-users/llms.txt): List, create, update, invite, deactivate, reactivate, and remove Organization users with the Admin API.
+  - [Manage Workspaces with the Admin API](/llms/admin/admin-api/manage-workspaces/llms.txt): List, create, update, and delete Workspaces and manage their members with the Admin API.
+  - [Usage metrics with the Admin API](/llms/admin/admin-api/usage-metrics/llms.txt): Retrieve billing usage, spending and rate limits, le Chat activity, and Vibe Code analytics with the Admin API.
+  - [User provisioning with the Admin API](/llms/admin/admin-api/user-provisioning/llms.txt): Bulk-create or invite users, organize them into a user group, and grant the group access to a Workspace with the Admin API.
+- [Billing and usage](/llms/admin/billing-usage/llms.txt): Review your plan, manage payment and credits, download invoices, track usage, and set spending limits for your Organization.
+  - [Billing](/llms/admin/billing-usage/billing/llms.txt): Manage payment methods, billing information, prepaid credits, and invoices for your Organization.
+  - [Invoices](/llms/admin/billing-usage/invoices/llms.txt): Find and download your invoices.
+  - [Limits](/llms/admin/billing-usage/limits/llms.txt): Cap what your Organization, Workspaces, user groups, users, and API keys spend, and see what happens when a spending limit is reached.
+  - [Subscription](/llms/admin/billing-usage/subscriptions/llms.txt): Review your Mistral plan, seats, included monthly usage, and pay-as-you-go settings across Vibe, Studio, and the API.
+  - [Usage and rate limits](/llms/admin/billing-usage/usage-limits/llms.txt): Monitor Organization usage and review API rate limits.
+- [Access and permissions](/llms/admin/identity-access/llms.txt): Manage members, roles, groups, Connectors, API keys, and machine identities, and control who can do what in your Organization.
+  - [API key expiration policy](/llms/admin/identity-access/api-key-policy/llms.txt): Set a maximum validity period for new API keys, and see how Organization and Workspace limits interact with existing keys.
+  - [API keys](/llms/admin/identity-access/api-keys/llms.txt): Create, review, rotate, and delete API keys across Workspaces, and understand API key types and scope.
+  - [Connectors](/llms/admin/identity-access/connectors/llms.txt): Manage organization app connections and Connector tool access from Admin.
+  - [User groups](/llms/admin/identity-access/groups/llms.txt): Group users to manage Workspace access and roles at scale.
+  - [Roles and permissions (RBAC)](/llms/admin/identity-access/roles-permissions/llms.txt): Predefined Organization and Workspace roles, what each one grants, and how to assign them.
+  - [SCIM provisioning](/llms/admin/identity-access/scim/llms.txt): Automatically provision users and groups from your identity provider, manage their lifecycle, and reconcile access with manual sync.
+    - [Set up SCIM with Microsoft Entra ID](/llms/admin/identity-access/scim/microsoft-entra/llms.txt): Configure Microsoft Entra ID to provision users and groups into Mistral with SCIM, protect against accidental deactivation, and verify the result.
+  - [Service accounts](/llms/admin/identity-access/service-accounts/llms.txt): Give a workload its own non-human identity in a workspace, with its own roles and its own credentials.
+  - [User management](/llms/admin/identity-access/user-management/llms.txt): Manage members, invitations, Organization roles, seats, Workspaces, groups, and user API keys, and deactivate or remove members.
+  - [Web search domain filtering](/llms/admin/identity-access/web-search-domain-filtering/llms.txt): Restrict which websites Mistral can reach for your Organization, using an allowlist or a blocklist.
+  - [Workload identity federation](/llms/admin/identity-access/workload-identity/llms.txt): Let a workload authenticate as a service account with short-lived tokens signed by your own cluster, instead of a stored secret.
+- [Monitor and comply](/llms/admin/monitor-comply/llms.txt): Track actions in your Organization with audit logs and control whether API inputs and outputs are retained with zero data retention.
+  - [Audit logs](/llms/admin/monitor-comply/audit-logs/llms.txt): Track user activity, API key usage, and security events across Studio and Vibe with a chronological record of actions.
+    - [Managed deployments audit logs](/llms/admin/monitor-comply/audit-logs/managed-deployments/llms.txt): Which audit log events a managed deployment records, how to read them, and why a deploy produces several status changes.
+    - [Audit logs reference](/llms/admin/monitor-comply/audit-logs/reference/llms.txt): Audit log response fields, filters, actor types, target types, and event types.
+    - [Workflows audit logs](/llms/admin/monitor-comply/audit-logs/workflows/llms.txt): Which audit log events Workflows records for executions, schedules, workers, and hardened deployments, how to read them, and why one action can record two entries.
+  - [Content marking](/llms/admin/monitor-comply/content-marking/llms.txt): Learn about the Organization content-marking setting, who can change it, and how to enable it for Studio.
+  - [Zero data retention](/llms/admin/monitor-comply/zero-data-retention/llms.txt): Learn what zero data retention covers, which API endpoints are eligible, and how to request it for your Organization.
+- [Set up your Organization](/llms/admin/set-up-organization/llms.txt): Create your Organization, understand Enterprise Accounts, verify your domain, and choose how members sign in.
+  - [Create your Organization](/llms/admin/set-up-organization/create-organization/llms.txt): Create your Mistral Organization and add your first members.
+  - [Enterprise Accounts](/llms/admin/set-up-organization/enterprise-accounts/llms.txt): Understand how Enterprise Accounts fit above Organizations.
+  - [Choose a sign-in method](/llms/admin/set-up-organization/sign-in-method/llms.txt): Compare email domain authentication and SAML SSO to choose how members join and sign in to your Organization.
+    - [Email domain authentication](/llms/admin/set-up-organization/sign-in-method/email-domain-authentication/llms.txt): Let users with an email address on a verified domain join your Organization, and enable or disable this setting.
+    - [Single sign-on (SSO)](/llms/admin/set-up-organization/sign-in-method/saml-sso/llms.txt): Configure SAML single sign-on so members of your Organization sign in with your corporate identity provider.
+  - [Verify your domain](/llms/admin/set-up-organization/verify-domain/llms.txt): Verify domain ownership with a DNS record.
+- [Create your first Workspace](/llms/admin/workspaces/llms.txt): Understand what a Workspace is and create one inside your Organization.
+  - [Manage Workspace usage and limits](/llms/admin/workspaces/usage-limits/llms.txt): Monitor Workspace consumption, set Workspace spending limits, and understand rate limits.
+  - [Workspaces in Studio](/llms/admin/workspaces/workspaces-in-studio/llms.txt): Understand what Workspaces change for Studio users and what admins can configure.
+  - [Workspaces in Vibe](/llms/admin/workspaces/workspaces-in-vibe/llms.txt): Understand what Workspaces change for Vibe users and what admins can configure.
+
+## API Reference
+
+Full content of this section: /llms/api/llms-full.txt

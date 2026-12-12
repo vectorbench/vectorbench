@@ -29,7 +29,9 @@
       "database_name": "vectorbench",
       "database_id": "667f8490-a440-43eb-bbfa-8511f2d3cf85",
       "migrations_dir": "migrations"
-    }
+    },
+    // The mail Worker's messages (workers/mail), read for the labs' newsletters that reach news@ (worker/track-news.js). Production only.
+    { "binding": "MAIL", "database_name": "vectorbench-mail", "database_id": "36522da4-f3a9-4105-ab4b-0f939275d432" }
   ],
   // Pictures attached to posts for X on the owner's dashboard (worker/dash.js).
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "vectorbench-x-media" }],
@@ -56,8 +58,9 @@
     { "name": "CHECK_LIMIT", "namespace_id": "2002", "simple": { "limit": 20, "period": 60 } },
     { "name": "READ_LIMIT", "namespace_id": "2003", "simple": { "limit": 600, "period": 60 } }
   ],
-  // Backstop refit of the ratings, and clearing out old matchups.
-  "triggers": { "crons": ["*/10 * * * *"] },
+  // Every 10 minutes: backstop refit of the ratings, and clearing out old matchups.
+  // Every 2 minutes: the trackers that feed Grok Bot (worker/signals.js).
+  "triggers": { "crons": ["*/10 * * * *", "*/2 * * * *"] },
   // The site lives on the apex only. www.vectorbench.ai belongs to the
   // vectorbench-www Worker (workers/www), which redirects it here. Listing
   // www again would take it back from that Worker on the next deploy.

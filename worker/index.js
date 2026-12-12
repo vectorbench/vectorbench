@@ -44,6 +44,7 @@ import { MAX_SVG_BYTES, SvgError, cleanSvg } from './svg.js';
 import { PostError, fetchPost } from './xpost.js';
 import { dashApi, dashPage, isOwner, ownerCookie, postByHand } from './dash.js';
 import { botMcp, expireReplies, noteEvents } from './bot.js';
+import { TRACK_CRON, runTrackers } from './signals.js';
 import { SHARE_CODE, cardLayout, newShareCode, pictureLayout, pictureSize, readShareToken, shareVideoKey, sharePage, sharePageCsp, sharePng, videoSize } from './share.js';
 
 const MIN_THINK_MS = 1500; // nobody compares two drawings faster than this
@@ -119,7 +120,12 @@ export default {
     return out;
   },
 
-  async scheduled(_event, env, ctx) {
+  async scheduled(event, env, ctx) {
+    // The trackers have their own, faster cron (worker/signals.js): what they notice is worth most in its first minutes.
+    if (event?.cron === TRACK_CRON) {
+      ctx.waitUntil(runTrackers(env, botHelpers).catch((error) => console.error('cron trackers failed:', error)));
+      return;
+    }
     // Each job stands alone: a failed refit mustn't stop the clear-out, which
     // the privacy page's retention times depend on.
     // A new round of drawings switches the counted votes first (worker/round.js), then the ratings are refitted.

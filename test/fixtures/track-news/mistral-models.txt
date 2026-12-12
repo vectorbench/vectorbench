@@ -1,0 +1,40 @@
+# Models
+
+Source: /models
+
+> A list of all our available models, helping you explore their capabilities, performance, trade-offs, and more.
+
+## Featured models
+
+- [DeepSeek V4.1 Flash 1017](/llms/models/deepseek-v4-flash-1017/llms.txt) (v4.1-flash-1017 · `deepseek-v4-1-flash-1017` · 1M context): A third-party open weight model from DeepSeek with text and image inputs and a 1M-token context window, optimized for long-context coding and agentic workflows.
+- [GLM 5.3 Flash](/llms/models/zai-glm-5-3-flash/llms.txt) (v5.3-flash · `zai-glm-5-3-flash` · 1M context): A third-party multimodal model from Z.ai with a 1M-token context window, optimized for agentic workflows and visual coding.
+- [Voxtral Mini Transcribe 3](/llms/models/voxtral-mini-transcribe-3-0/llms.txt) (v3.0 · `voxtral-mini-transcribe-3-0`, `voxtral-mini-transcribe-3`, `voxtral-mini-transcribe-latest` · 32K context): State-of-the-art low-latency speech transcription and diarization.
+- [Voxtral Mini TTS 3](/llms/models/voxtral-mini-tts-3-0/llms.txt) (v3.0 · `voxtral-mini-tts-3-0`, `voxtral-mini-tts-3`): State-of-the-art TTS with zero-shot and professional voice cloning, 35+ languages and 50+ dialects, and streaming.
+- [Mistral Large 4](/llms/models/mistral-large-4-0/llms.txt) (v26.10 · `mistral-large-4`, `mistral-large-4-0`, `mistral-large-latest` · 1M context): Our most capable model for agentic coding and cybersecurity.
+- [GLM 5.3](/llms/models/zai-glm-5-3/llms.txt) (v5.3 · `zai-glm-5-3`, `zai-glm-5`, `zai-glm-latest` · 1M context): A third-party open weight text model from Z.ai with a 1M-token context window.
+- [OCR 4.1](/llms/models/ocr-4-1/llms.txt) (v4.1 · `mistral-ocr-4-1`, `mistral-ocr-4`, `mistral-ocr-latest`): The world’s best document extraction and understanding model.
+- [Mistral Small 4](/llms/models/mistral-small-4-0-26-03/llms.txt) (v26.03 · `mistral-small-2603`, `mistral-small-latest` · 256K context): Hybrid model unifying instruct, reasoning, and coding in a single efficient model.
+
+## Generalist models
+
+Text and multimodal models for broad reasoning, coding, tool use, and agentic tasks.
+
+- [GLM 5.3 Flash](/llms/models/zai-glm-5-3-flash/llms.txt) (v5.3-flash · `zai-glm-5-3-flash` · 1M context): A third-party multimodal model from Z.ai with a 1M-token context window, optimized for agentic workflows and visual coding.
+- [DeepSeek V4.1 Flash 1017](/llms/models/deepseek-v4-flash-1017/llms.txt) (v4.1-flash-1017 · `deepseek-v4-1-flash-1017` · 1M context): A third-party open weight model from DeepSeek with text and image inputs and a 1M-token context window, optimized for long-context coding and agentic workflows.
+- [GLM 5.3](/llms/models/zai-glm-5-3/llms.txt) (v5.3 · `zai-glm-5-3`, `zai-glm-5`, `zai-glm-latest` · 1M context): A third-party open weight text model from Z.ai with a 1M-token context window.
+- [Mistral Small 4](/llms/models/mistral-small-4-0-26-03/llms.txt) (v26.03 · `mistral-small-2603`, `mistral-small-latest` · 256K context): Hybrid model unifying instruct, reasoning, and coding in a single efficient model.
+- [Mistral Large 4](/llms/models/mistral-large-4-0/llms.txt) (v26.10 · `mistral-large-4`, `mistral-large-4-0`, `mistral-large-latest` · 1M context): Our most capable model for agentic coding and cybersecurity.
+- [Ministral 3 (14B)](/llms/models/ministral-3-14b-25-12/llms.txt) (v25.12 · `ministral-14b-2512`, `ministral-14b-latest` · 256K context): A powerful model offering best-in-class text and vision capabilities.
+- [Ministral 3 (8B)](/llms/models/ministral-3-8b-25-12/llms.txt) (v25.12 · `ministral-8b-2512`, `ministral-8b-latest` · 256K context): A powerful and efficient model offering best-in-class text and vision capabilities.
+- [Ministral 3 (3B)](/llms/models/ministral-3-3b-25-12/llms.txt) (v25.12 · `ministral-3b-2512`, `ministral-3b-latest` · 256K context): A tiny and efficient model offering best-in-class text and vision capabilities.
+- [Mistral Next](/llms/models/mistral-next/llms.txt): A prototype model, designed to be brief and concise.
+- [GLM-5.4](/llms/models/zai-glm-5-4/llms.txt) (v5.4 · `zai-glm-5-4` · 1M context): GLM-5.4 is the first model built on Z.ai's Loop Transformer architecture, which adds reasoning depth without adding parameters. GLM 5.4 also takes images, so your agents can work from UI screenshots and architecture diagrams.
+- [Clipstral](/llms/models/mistral-multimodal-embed/llms.txt) (v1.0): Open-weight embeddings for images, videos, and multilingual text in one shared space.
+- [Crashstral](/llms/models/mistral-crash-dynamics-0-1/llms.txt) (`mistral-crash-dynamics-0-1`): Mistral Crash Dynamics (Crashtral) is a 1.5-billion-parameter physics foundation model that predicts full-vehicle frontal crash behaviour from finite-element meshes. It produces node displacement, von Mises stress and plastic strain predictions to help engineers explore and compare vehicle designs faster. Crashtral complements validated simulation and physical testing; it is not intended for certification or homologation.
+- [Timestral](/llms/models/timestral/llms.txt): Mistral's time-series foundation models. State-of-the-art probabilistic forecasts, 5M–209M params, runs on CPU.
+- [Ministral 3](/llms/models/ministral-3/llms.txt) (v3): Cascade Distillation for compact models; base, instruct and reasoning variants with image understanding.
+- [Mistral 7B](/llms/models/mistral-7b/llms.txt): A 7B transformer model, fast-deployed and easily customisable.
+- [Magistral Small](/llms/models/magistral-small/llms.txt): Thinking model excelling in domain-specific, transparent, and multilingual reasoning.
+- [Magistral Medium](/llms/models/magistral-medium/llms.txt): Thinking model excelling in domain-specific, transparent, and multilingual reasoning.
+
+## OCR models

@@ -309,3 +309,22 @@ test('the plan is at its limit when a window is used up or Codex says it is reac
   assert.match(atLimit({ rateLimits: { primary: window(3), rateLimitReachedType: 'rate_limit_reached' } }), /limit is reached/);
   assert.equal(atLimit(null), null);
 });
+
+test('a response Codex lost and asks again for doesn\'t count against the time budget', async () => {
+  let now = 0;
+  const { run } = start(fakeSandbox(), limits, () => now);
+  run.request('https://chatgpt.com/backend-api/codex/responses', null);
+  now = 20 * 60000;
+  run.handle({ method: 'error', params: { error: { message: 'Reconnecting... 1/5' }, willRetry: true } });
+  now = 50 * 60000;
+  run.request('https://chatgpt.com/backend-api/codex/responses', null);
+  now = 55 * 60000;
+  for (const event of reply({ calls: [['call_a', 'echo 1']] })) run.handle(event);
+  const answer = await run.call({ id: 'call_a' });
+  assert.match(answer.text, /minute 5 of 60\]$/);
+  assert.equal(run.exit, null);
+  const out = run.outcome();
+  assert.equal(out.seconds, 300);
+  assert.deepEqual(out.pausedSeconds, { retry: 3000 });
+  assert.equal(out.wallSeconds, 3300);
+});
