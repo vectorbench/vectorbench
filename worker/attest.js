@@ -43,6 +43,7 @@ export const RELEASES = {
   '3.1.1': '6733950221996231031c3e9689add86f4da2fefd',
   '3.1.2': '193569743b67e2dfc258beabbf973e453cde091e',
   '3.1.3': '61663dcf5d0028ef030c69bae5ab17268a4d8ca9',
+  '4.0.0': '4860ec14861f8c0449efdaf8260029364b21fb73',
 };
 
 // The certificate's fields (https://github.com/sigstore/fulcio/blob/main/docs/oid-info.md).
