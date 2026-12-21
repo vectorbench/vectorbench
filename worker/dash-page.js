@@ -112,13 +112,34 @@ code { font: 12px/1.4 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--fa
 .ask .line.need b { color: var(--need); font-weight: 600; }
 @keyframes agent-pulse { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .ask .agent.working::before { animation: none; } }
+.ask .agent.yours { color: var(--need); background: rgb(255 210 122 / 0.1); }
+.ask .dir { font-size: 11px; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; margin-right: 7px; }
+.ask .dir.in { color: var(--good); }
+.ask .dir.out { color: var(--beam); }
+.draft { margin-top: 9px; border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; background: #000; max-width: 110ch; }
+.draft p { margin: 0 0 9px; white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.45; max-height: 12em; overflow: auto; }
+.draft .actions { margin-top: 0; }
+/* A party: its name and funnel, then its rows. */
+.party { border-top: 1px solid var(--rule); }
+.desk-head + .party { border-top: 0; }
+.party-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 18px; flex-wrap: wrap; padding: 16px 20px 9px; }
+.party-head + .ask { border-top: 0; padding-top: 4px; }
+.party-head h3 { margin: 0; font-size: 15.5px; font-weight: 620; font-stretch: var(--broad); display: inline-flex; align-items: baseline; gap: 9px; }
+.party-head .wave { font-size: 11.5px; font-weight: 500; font-stretch: 100%; color: var(--dust); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+.funnel { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; color: var(--dust); font-variant-numeric: tabular-nums; }
+.funnel b { color: var(--ink); font-weight: 600; margin-right: 4px; }
+.funnel .zero, .funnel .zero b { color: var(--faint); font-weight: 400; }
+details.closed > .party:first-of-type { border-top: 0; }
 details.closed { border-top: 1px solid var(--rule); }
 details.closed summary { padding: 11px 20px; font-size: 13px; color: var(--dust); cursor: pointer; }
 details.closed .ask { opacity: 0.7; }
 @media (max-width: 560px) {
   .ask .top { flex-wrap: wrap; }
   .ask .top .name { flex-basis: 100%; white-space: normal; }
-  .desk-head, .ask, details.closed summary { padding-left: 16px; padding-right: 16px; }
+  .desk-head, .ask, .party-head, details.closed summary { padding-left: 16px; padding-right: 16px; }
+  .funnel { width: 100%; display: grid; grid-auto-flow: column; justify-content: space-between; gap: 0 6px; margin-top: 2px; }
+  .funnel span { display: flex; flex-direction: column; align-items: center; line-height: 1.3; }
+  .funnel b { margin-right: 0; font-size: 15px; }
 }
 
 /* Grok Bot on X. */
@@ -209,7 +230,7 @@ textarea:focus { outline: none; }
   var weightedLength = ${weightedLength.toString()};
   var intentUrl = ${intentUrl.toString()};
   var state = { data: null, tab: 'held', busy: {} };
-  var REPLY_MS = 3 * 3600000; // a held reply nobody sent is dropped after 3 hours (worker/bot.js)
+  var REPLY_MS = 6 * 3600000; // a held reply nobody sent is dropped after 6 hours (worker/bot.js)
   var $ = function (id) { return document.getElementById(id); };
 
   function el(tag, attrs) {
@@ -488,10 +509,15 @@ textarea:focus { outline: none; }
 
   /* Credits outreach ------------------------------------------------------ */
 
-  var STATUSES = [['todo', 'To do'], ['sent', 'Sent'], ['replied', 'Replied'], ['granted', 'Granted'], ['declined', 'Declined'], ['parked', 'Parked']];
+  var STATUSES = [['todo', 'To do'], ['sent', 'Sent'], ['replied', 'Replied'], ['talking', 'Talking'], ['granted', 'Granted'], ['declined', 'Declined'], ['parked', 'Parked']];
+  // The line at the head of each party: how far its rows have got.
+  var FUNNEL = [['todo', 'to do'], ['sent', 'sent'], ['replied', 'replied'], ['talking', 'talking'], ['granted', 'granted'], ['declined', 'declined']];
+  var CHANNEL = { email: 'Email', x: 'X', linkedin: 'LinkedIn', form: 'Form', program: 'Program' };
   // A Claude Code session on a row (scripts/todo.mjs), shown as the Claude app shows one.
   var AGENT = { working: 'In progress', approval: 'Awaiting approval', question: 'Claude asks' };
   var needsMe = function (o) { return o.agent === 'approval' || o.agent === 'question'; };
+  // A LinkedIn note still to send is the owner's own: he sends it himself, with the text from here.
+  var mine = function (o) { return o.channel === 'linkedin' && o.status === 'todo'; };
   var today = function () { return new Date().toISOString().slice(0, 10); };
 
   // The numbers the drafts quote, as they stand now: paste them over the old ones before sending.
@@ -508,51 +534,89 @@ textarea:focus { outline: none; }
   }
 
   var closed = function (o) { return o.status === 'granted' || o.status === 'declined' || o.status === 'parked'; };
-  var overdue = function (o) { return !!o.due && o.due <= today() && (o.status === 'todo' || o.status === 'sent' || o.status === 'replied'); };
+  var out = function (o) { return o.status === 'sent' || o.status === 'replied' || o.status === 'talking'; };
+  var overdue = function (o) { return !!o.due && o.due <= today() && (o.status === 'todo' || out(o)); };
   var plural = function (count, one, many) { return count === 1 ? one : many; };
+  var unique = function (list) { return list.filter(function (v, i) { return v != null && v !== '' && list.indexOf(v) === i; }); };
 
-  // Sent or replied, not yet at its check-in date, and no session on it: nothing to do until that date,
+  // Out and waiting, not yet at its check-in date, and no session on it: nothing to do until that date,
   // when overdue() brings it back to the list and to the "Needs you" line.
-  var setAside = function (o) { return (o.status === 'sent' || o.status === 'replied') && !overdue(o) && !o.agent; };
+  var setAside = function (o) { return out(o) && !overdue(o) && !o.agent; };
+  var rank = function (o) { return needsMe(o) ? 0 : mine(o) ? 1 : overdue(o) ? 2 : o.agent === 'working' ? 3 : o.status === 'todo' ? 4 : 5; };
+  var byRank = function (a, b) { return rank(a) - rank(b) || (a.due || '9999').localeCompare(b.due || '9999') || a.sort - b.sort; };
   // Which folds are open, so the minute's refresh doesn't shut one being read.
   var folds = {};
-  function fold(key, summary, rows) {
+  function fold(key, summary, nodes) {
     var node = el('details', { class: 'closed', open: !!folds[key], ontoggle: function () { folds[key] = node.open; } }, el('summary', { text: summary }));
-    rows.forEach(function (o) { node.append(askRow(o)); });
+    nodes.forEach(function (child) { node.append(child); });
     return node;
   }
 
-  // The to-do: what needs the owner first, then what's late, what a session is on, and what's still to do. What's out waiting
-  // for a reply folds away until its check-in date; closed rows fold away for good.
+  // One party (a lab, a sponsor, the owner's own): a funnel of where its rows stand, then a line per
+  // person and channel, what needs the owner first. What's out waiting folds away until its check-in
+  // date, and what's closed folds away for good (shown flat inside the fold of closed parties).
+  function partyBlock(lab, list, flat) {
+    var open = list.filter(function (o) { return !closed(o) && !setAside(o); }).sort(byRank);
+    var aside = list.filter(setAside).sort(byRank);
+    var shut = list.filter(closed).sort(function (a, b) { return a.sort - b.sort; });
+    var count = function (status) { return list.filter(function (o) { return o.status === status; }).length; };
+    var waves = unique(list.map(function (o) { return o.wave; })).sort();
+    var funnel = el('div', { class: 'funnel' });
+    FUNNEL.forEach(function (f) { var c = count(f[0]); funnel.append(el('span', { class: c ? null : 'zero' }, el('b', { text: n(c) }), f[1])); });
+    if (count('parked')) funnel.append(el('span', { class: 'zero' }, el('b', { text: n(count('parked')) }), 'parked'));
+    var name = tip(el('h3', {}, lab, waves.length ? el('span', { class: 'wave', text: 'Wave ' + waves.join(', ') }) : null), function () {
+      var last = list.map(function (o) { return o.touch_at; }).filter(Boolean).sort().pop();
+      return tipBody(lab, ['People', n(unique(list.map(function (o) { return o.person; })).length)], ['Channels', unique(list.map(function (o) { return CHANNEL[o.channel]; })).join(', ') || '–'],
+        ['Touches', n(list.reduce(function (t, o) { return t + (o.touches || 0); }, 0))], last ? ['Last touch', stamp(last)] : null,
+        'Rows: npm run todo. A touch: npm run todo -- touch <id> out|in "what". Replies by email: npm run todo -- sync.');
+    });
+    var node = el('div', { class: 'party' }, el('div', { class: 'party-head' }, name, funnel));
+    open.forEach(function (o) { node.append(askRow(o)); });
+    if (aside.length) {
+      var next = aside.map(function (o) { return o.due; }).filter(Boolean).sort()[0];
+      node.append(fold('aside:' + lab, 'Waiting on a reply, set aside until a check-in (' + aside.length + ')' + (next ? ' · next ' + dayName(next) : ''), aside.map(askRow)));
+    }
+    if (shut.length) {
+      if (flat) shut.forEach(function (o) { node.append(askRow(o)); });
+      else node.append(fold('shut:' + lab, 'Granted, declined or parked (' + shut.length + ')', shut.map(askRow)));
+    }
+    return node;
+  }
+
+  // The to-do, by party: the parties with something on first, ordered by what needs the owner soonest; the
+  // parties where everything is granted, declined or parked fold away together at the end.
   function todoPanel() {
     var list = state.data.outreach;
     if (!list) return null;
-    var rank = function (o) { return needsMe(o) ? 0 : overdue(o) ? 1 : o.agent === 'working' ? 2 : o.status === 'todo' ? 3 : 4; };
-    var byRank = function (a, b) { return rank(a) - rank(b) || (a.due || '9999').localeCompare(b.due || '9999') || a.sort - b.sort; };
-    var open = list.filter(function (o) { return !closed(o) && !setAside(o); }).sort(byRank);
-    var aside = list.filter(setAside).sort(byRank);
-    var shut = list.filter(closed);
+    var labs = [], byLab = {};
+    list.forEach(function (o) { if (!byLab[o.lab]) { byLab[o.lab] = []; labs.push(o.lab); } byLab[o.lab].push(o); });
+    var active = labs.filter(function (lab) { return byLab[lab].some(function (o) { return !closed(o); }); });
+    var done = labs.filter(function (lab) { return active.indexOf(lab) < 0; });
+    var first = function (lab) { return Math.min.apply(null, byLab[lab].filter(function (o) { return !closed(o) && !setAside(o); }).map(rank).concat([9])); };
+    var order = function (lab) { return Math.min.apply(null, byLab[lab].map(function (o) { return o.sort; })); };
+    active.sort(function (a, b) { return first(a) - first(b) || order(a) - order(b); });
     var todo = list.filter(function (o) { return o.status === 'todo'; }).length;
-    var out = list.filter(function (o) { return o.status === 'sent' || o.status === 'replied'; }).length;
+    var waiting = list.filter(out).length;
     var node = el('section', { class: 'desk', 'aria-labelledby': 'todo' },
       el('div', { class: 'desk-head' },
-        tip(el('span', {}, el('b', { text: n(todo) + ' to do' }), ', ' + n(out) + ' waiting on a reply'), function () {
+        tip(el('span', {}, el('b', { text: n(todo) + ' to do' }), ', ' + n(waiting) + ' waiting on a reply'), function () {
           var counts = STATUSES.map(function (s) { return [s[1], n(list.filter(function (o) { return o.status === s[0]; }).length)]; });
           return tipBody.apply(null, ['Where everything stands'].concat(counts).concat([
             ['Sessions working', n(list.filter(function (o) { return o.agent === 'working'; }).length)], ['Waiting for you', n(list.filter(needsMe).length)],
-            'Drafts: outreach/labs/*.md and outreach/sponsors/. A Claude Code session on a row reports here with npm run todo.']));
+            'Drafts: outreach/labs/ and outreach/sponsors/. A Claude Code session on a row reports here with npm run todo.']));
         }),
         el('span', { class: 'spacer' }),
         tip(el('button', { class: 'btn small', type: 'button', onclick: function () {
           navigator.clipboard.writeText(pitchNumbers()).then(function () { toast('Copied the numbers as of now.'); }, function () { toast('The clipboard said no.'); });
         } }, 'Copy pitch numbers'), function () { return tipBody('The numbers, as of now', pitchNumbers(), 'Paste these over older numbers in a draft before it goes.'); })));
-    open.forEach(function (o) { node.append(askRow(o)); });
-    if (!open.length) node.append(el('div', { class: 'ask' }, el('div', { class: 'line', text: aside.length ? 'Nothing to do until the next check-in.' : 'Nothing on the to-do.' })));
-    if (aside.length) {
-      var next = aside.map(function (o) { return o.due; }).filter(Boolean).sort()[0];
-      node.append(fold('aside', 'Waiting on a reply, set aside until a check-in (' + aside.length + ')' + (next ? ' · next ' + dayName(next) : ''), aside));
+    if (!list.some(function (o) { return !closed(o) && !setAside(o); })) {
+      node.append(el('div', { class: 'ask' }, el('div', { class: 'line', text: active.length ? 'Nothing to do until the next check-in.' : 'Nothing on the to-do.' })));
     }
-    if (shut.length) node.append(fold('shut', 'Granted, declined or parked (' + shut.length + ')', shut));
+    active.forEach(function (lab) { node.append(partyBlock(lab, byLab[lab])); });
+    if (done.length) {
+      var rows = done.reduce(function (t, lab) { return t + byLab[lab].length; }, 0);
+      node.append(fold('shut', 'Granted, declined or parked: ' + done.length + ' ' + plural(done.length, 'party', 'parties') + ' (' + rows + ')', done.map(function (lab) { return partyBlock(lab, byLab[lab], true); })));
+    }
     return node;
   }
 
@@ -563,6 +627,7 @@ textarea:focus { outline: none; }
     var review = (c.pending_submissions || 0) + (c.pending_partner_drawings || 0);
     var items = [
       [list.filter(needsMe).length, 'to approve or answer', 'to approve or answer', 'todo'],
+      [list.filter(mine).length, 'LinkedIn note to send', 'LinkedIn notes to send', 'todo'],
       [list.filter(overdue).length, 'follow-up due', 'follow-ups due', 'todo'],
       [review, 'drawing to review', 'drawings to review', 'site'],
       [c.pending_partners || 0, 'partner application', 'partner applications', 'site'],
@@ -578,6 +643,10 @@ textarea:focus { outline: none; }
     });
   }
 
+  var copy = function (text, done) {
+    navigator.clipboard.writeText(text).then(function () { toast(done); }, function () { toast('The clipboard said no.'); });
+  };
+
   function askRow(o) {
     var late = overdue(o);
     var save = function (change) {
@@ -588,21 +657,37 @@ textarea:focus { outline: none; }
         toast('Saved.');
       }).catch(function (error) { toast(error.message); });
     };
-    var select = el('select', { 'aria-label': 'Where the ' + o.lab + ' ask stands', onchange: function (event) { save({ status: event.target.value }); } });
+    var who = o.person ? o.person + (o.channel ? ' (' + (CHANNEL[o.channel] || o.channel) + ')' : '') : o.lab;
+    var select = el('select', { 'aria-label': 'Where the row for ' + who + ' stands', onchange: function (event) { save({ status: event.target.value }); } });
     STATUSES.forEach(function (s) { select.append(el('option', { value: s[0], selected: o.status === s[0] }, s[1])); });
-    var name = tip(el('span', { class: 'name' }, o.url ? el('a', { href: o.url, target: '_blank', rel: 'noopener noreferrer', text: o.title }) : el('span', { text: o.title }), ' ', el('small', { text: o.lab })), function () {
-      return tipBody(o.lab + ': ' + o.title, o.ask ? ['Asks for', o.ask] : null, !closed(o) && o.next ? 'Next: ' + o.next : null,
-        o.file ? el('p', {}, 'Draft: ', el('code', { text: o.file })) : el('p', { text: 'No draft yet.' }),
-        o.sent_at ? ['Sent', stamp(o.sent_at)] : null, o.due ? ['Due', dayName(o.due)] : null, o.note ? 'Note: ' + o.note : null, ['Updated', ago(o.updated_at)]);
+    // A person's row is named for them, with their role and the channel; an older row, for its ask.
+    var label = o.person || o.title;
+    var small = o.person ? unique([o.role, (CHANNEL[o.channel] || o.channel || '') + (o.channel === 'x' && o.address ? ' ' + o.address : '')]).join(' · ') : (CHANNEL[o.channel] || '');
+    var name = tip(el('span', { class: 'name' }, o.url ? el('a', { href: o.url, target: '_blank', rel: 'noopener noreferrer', text: label }) : el('span', { text: label }), ' ', el('small', { text: small })), function () {
+      return tipBody(o.lab + ': ' + o.title, o.person ? ['Person', o.person] : null, o.role ? ['Role', o.role] : null, o.channel ? ['Channel', CHANNEL[o.channel] || o.channel] : null,
+        o.address ? ['Address', o.address] : null, o.wave ? ['Wave', String(o.wave)] : null,
+        o.ask && !o.person ? ['Asks for', o.ask] : null, !closed(o) && o.next ? 'Next: ' + o.next : null,
+        o.file ? el('p', {}, 'Draft: ', el('code', { text: o.file })) : o.person ? null : el('p', { text: 'No draft yet.' }),
+        o.sent_at ? ['Sent', stamp(o.sent_at)] : null, o.due ? ['Due', dayName(o.due)] : null, o.touches ? ['Touches', n(o.touches)] : null,
+        o.note ? 'Note: ' + o.note : null, ['Updated', ago(o.updated_at)], el('p', {}, el('code', { text: o.id })));
     });
     var agent = o.agent && AGENT[o.agent] ? tip(el('span', { class: 'agent ' + o.agent, text: AGENT[o.agent] }), function () {
       return tipBody(AGENT[o.agent], ['Session', o.agent_session || 'not named'], o.agent_at ? ['Since', ago(o.agent_at)] : null, o.agent_ask ? o.agent_ask : null,
         needsMe(o) ? 'Answer in that session in the Claude app.' : 'A Claude Code session is working on this.');
     }) : null;
+    var yours = mine(o) ? tip(el('span', { class: 'agent yours', text: 'Yours to send' }), function () {
+      return tipBody('Yours to send', 'LinkedIn notes go from your own account. Copy the note, send it on LinkedIn, then Mark sent.');
+    }) : null;
+    var follow = out(o) && o.due ? 'follow up ' + dayName(o.due) : '';
     var line = needsMe(o) && o.agent_ask ? null
       : o.status === 'todo' ? (o.due ? 'Due ' + dayName(o.due) + ' · ' : '') + clip(o.next, 110)
+      : o.touch_at ? (follow ? follow.charAt(0).toUpperCase() + follow.slice(1) : o.note ? clip(o.note, 140) : '')
       : o.status === 'sent' || o.status === 'replied' ? (o.status === 'sent' ? 'Sent ' + ago(o.sent_at) : 'Replied') + (o.due ? ', follow up ' + dayName(o.due) : '') + (o.status === 'replied' && o.note ? '. ' + clip(o.note, 140) : '')
+      : o.status === 'talking' ? 'In conversation' + (o.due ? ', follow up ' + dayName(o.due) : '') + (o.note ? '. ' + clip(o.note, 140) : '')
       : o.note || '';
+    // The last message out or in, when there is one: direction, date and what it was.
+    var touched = o.touch_at ? el('div', { class: 'line' }, el('span', { class: 'dir ' + o.touch_direction, text: o.touch_direction === 'in' ? 'In' : 'Out' }),
+      dayName(o.touch_at.slice(0, 10)) + ': ' + clip(o.touch_summary, 110) + (o.touches > 1 ? ' (' + o.touches + ' touches)' : '')) : null;
     var editor = null;
     var editBtn = el('button', { class: 'btn small', type: 'button', 'aria-expanded': 'false', onclick: function () {
       if (editor) { editor.remove(); editor = null; editBtn.setAttribute('aria-expanded', 'false'); return; }
@@ -613,10 +698,20 @@ textarea:focus { outline: none; }
       editBtn.setAttribute('aria-expanded', 'true');
       note.focus();
     } }, 'Note');
-    var wrap = el('div', { class: 'ask' + (needsMe(o) ? ' need' : o.agent === 'working' ? ' working' : late ? ' overdue' : '') },
-      el('div', { class: 'top' }, name, agent, select, editBtn),
-      needsMe(o) && o.agent_ask ? el('div', { class: 'line need' }, el('b', { text: (o.agent === 'question' ? 'Asks' : 'To approve') + (o.agent_session ? ' in ' + o.agent_session : '') + ': ' }), clip(o.agent_ask, 220))
-        : line ? el('div', { class: 'line' + (late ? ' flag' : ''), text: (late ? 'Overdue. ' : '') + line }) : null);
+    // The owner's own LinkedIn note: the text to paste, the profile, and a way to say it went.
+    var draft = mine(o) ? el('div', { class: 'draft' },
+      o.ask ? el('p', { text: o.ask }) : o.file ? el('p', {}, 'The note is in ', el('code', { text: o.file })) : el('p', { class: 'muted', text: 'No note drafted yet.' }),
+      el('div', { class: 'actions' },
+        o.ask ? el('button', { class: 'btn small primary', type: 'button', onclick: function () { copy(o.ask, 'Copied the note.'); } }, 'Copy note')
+          : o.file ? el('button', { class: 'btn small', type: 'button', onclick: function () { copy(o.file, 'Copied the path.'); } }, 'Copy path') : null,
+        o.url ? el('a', { class: 'btn small', href: o.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open on LinkedIn') : null,
+        el('button', { class: 'btn small', type: 'button', onclick: function () { save({ status: 'sent' }); } }, 'Mark sent'))) : null;
+    var wrap = el('div', { class: 'ask' + (needsMe(o) || mine(o) ? ' need' : o.agent === 'working' ? ' working' : late ? ' overdue' : '') },
+      el('div', { class: 'top' }, name, agent, yours, select, editBtn),
+      needsMe(o) && o.agent_ask ? el('div', { class: 'line need' }, el('b', { text: (o.agent === 'question' ? 'Asks' : 'To approve') + (o.agent_session ? ' in ' + o.agent_session : '') + ': ' }), clip(o.agent_ask, 220)) : null,
+      touched,
+      line ? el('div', { class: 'line' + (late ? ' flag' : ''), text: (late ? 'Overdue. ' : '') + line }) : null,
+      draft);
     return wrap;
   }
 
@@ -660,6 +755,10 @@ textarea:focus { outline: none; }
     var queue = $('queue');
     var shown = state.data.posts.filter(function (p) { return inTab(p, state.tab); });
     queue.replaceChildren();
+    if (state.data.postsFailed) {
+      queue.append(el('div', { class: 'empty', text: 'Grok Bot\u2019s posts didn\u2019t load: the server\u2019s query failed (the Worker log says why). Drafts may be waiting; refresh to try again.' }));
+      return;
+    }
     if (!shown.length) {
       queue.append(el('div', { class: 'empty', text: state.tab === 'held' ? 'Nothing to approve. Grok Bot posts and reposts on its own; its replies and quotes wait here for you to post on X.' : 'Nothing here.' }));
       return;
@@ -682,7 +781,8 @@ textarea:focus { outline: none; }
       post.status === 'failed' ? el('span', { class: 'badge failed', text: 'Failed' }) : null,
       post.status === 'sending' ? el('span', { class: 'badge', text: 'Sending…' }) : null,
       el('span', { text: post.status === 'sent' ? 'sent ' + ago(post.sent_at) : ago(post.created_at) }),
-      left != null ? el('span', { class: left < 3600000 ? 'flag' : '', text: left > 0 ? 'dropped in ' + Math.max(1, Math.round(left / 60000)) + ' min' : 'about to be dropped' }) : null
+      left != null ? el('span', { class: left < 3600000 ? 'flag' : '', text: left > 0 ? 'dropped in ' + Math.max(1, Math.round(left / 60000)) + ' min' : 'about to be dropped' }) : null,
+      post.opened_at && post.status === 'draft' ? el('span', { text: 'opened on X ' + ago(post.opened_at) }) : null
     ));
     if (held(post) && post.source_text && !post.reply_to) node.append(el('div', { class: 'under', text: post.source_text.replace(/^Grok Bot held this for you: /, 'Held: ') }));
     if (post.source_url && isXPost(post.source_url)) {
@@ -752,7 +852,7 @@ textarea:focus { outline: none; }
     if (post.status === 'sent') {
       var byHand = !post.x_id && post.source !== 'repost' && post.author === 'grok';
       put(actions, post.x_url ? el('a', { class: 'btn', href: post.x_url, target: '_blank', rel: 'noopener', text: post.source === 'repost' ? 'View the post' : 'View on X' }) : null,
-        byHand ? el('button', { class: 'btn small', type: 'button', title: 'Recorded as posted when X’s composer was opened. Bring it back if it never went out.', onclick: function () { setStatus('draft'); } }, 'It didn’t go out') : null);
+        byHand ? el('button', { class: 'btn small', type: 'button', title: 'Recorded as sent by hand. Bring it back if it never went out.', onclick: function () { setStatus('draft'); } }, 'It didn’t go out') : null);
       return node;
     }
     if (post.status === 'dismissed') {
@@ -801,19 +901,29 @@ textarea:focus { outline: none; }
     // X's API on our plan refuses quotes, and replies to posts that don't mention us: those go through X's composer.
     var mentionsUs = /@vectorbench\b/i.test(post.under_text || '');
     var byHandOnly = post.quote || (post.reply_to && !mentionsUs);
+    // Open on X: X's composer with the words filled in (a reply opens under their post). The words
+    // go to the clipboard as well, in case X's app on a phone opens the composer empty. Opening
+    // records nothing but that it was opened: Sent says it went out.
     var onX = el('a', { class: 'btn' + (byHandOnly ? ' primary' : ''), target: '_blank', rel: 'noopener', href: intentUrl(post),
-      title: 'Opens X’s composer with the words filled in' + (post.reply_to ? ', as a reply' : post.quote ? ', quoting the post' : '') + '. Press Post there.',
+      title: 'Opens X’s composer with the words filled in' + (post.reply_to ? ', as a reply' : post.quote ? ', quoting the post' : '') + ', and copies them. Press Post there, then Sent here.',
       onclick: function (event) {
         event.currentTarget.href = intentUrl(Object.assign({}, post, { text: box.value }));
+        if (navigator.clipboard) navigator.clipboard.writeText(box.value.trim()).catch(function () {});
+        save(box).then(function () { return api('POST', '/posts/' + post.id + '/opened', {}); })
+          .then(function (data) { replacePost(data.post); })
+          .catch(function () {});
+        toast('Opened on X with the words filled in (also copied). Tap Sent here once it’s up.');
+      } }, 'Open on X');
+    // Sent: it went out by hand. Off the list, and counted.
+    var sentBtn = el('button', { class: 'btn', type: 'button', title: 'Posted it on X? Records it as sent and takes it off this list.',
+      onclick: function () {
+        sentBtn.disabled = true;
         save(box).then(function () { return api('POST', '/posts/' + post.id + '/send', { by_hand: true }); })
-          .then(function (data) { replacePost(data.post); toast('Recorded as posted. “It didn’t go out” under Sent brings it back.'); renderPosts(); })
-          .catch(function (error) { toast(error.message); });
-      } }, 'Post on X');
+          .then(function (data) { replacePost(data.post); toast('Recorded as sent. “It didn’t go out” under Sent brings it back.'); renderPosts(); })
+          .catch(function (error) { sentBtn.disabled = false; toast(error.message); });
+      } }, 'Sent');
     if (post.media.length && byHandOnly) node.append(el('div', { class: 'under', text: 'X’s composer can’t take the picture: attach it there by hand if it matters.' }));
-    // The post being answered, opened on X itself to read the thread around it.
-    var openOnX = post.source_url && isXPost(post.source_url)
-      ? el('a', { class: 'btn', href: post.source_url, target: '_blank', rel: 'noopener noreferrer', title: 'Opens the post on X' }, 'Open on X') : null;
-    put(actions, onX, byHandOnly ? null : sendBtn, openOnX, el('span', { class: 'spacer' }),
+    put(actions, onX, sentBtn, byHandOnly ? null : sendBtn, el('span', { class: 'spacer' }),
       el('button', { class: 'btn danger', type: 'button', onclick: function () { setStatus('dismissed'); } }, 'Dismiss'));
     return node;
   }

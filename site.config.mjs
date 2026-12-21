@@ -5,6 +5,10 @@
 export default {
   url: 'https://vectorbench.ai',
   name: 'VectorBench',
+  // Other names people type or Google suggests for it ("Did you mean: vector
+  // bench"), given to search engines as the WebSite's and Organization's
+  // alternateName so they are read as this site.
+  alternateNames: ['Vector Bench', 'VectorBench.ai', 'VectorBench AI'],
   themeColor: '#000000',
 
   // true: "/" is the front door and every page is indexed.
@@ -16,8 +20,10 @@ export default {
   stage: '',
 
   // Our own accounts elsewhere: linked in the footer and named in the page
-  // metadata (twitter:site, the Organization's sameAs).
-  social: { x: 'https://x.com/VectorBench' },
+  // metadata (twitter:site, the Organization's sameAs). github and
+  // huggingface are the organizations, whose profiles link back here;
+  // open.code and open.drawings are the repository and the dataset in them.
+  social: { x: 'https://x.com/VectorBench', github: 'https://github.com/vectorbench', huggingface: 'https://huggingface.co/vectorbench' },
 
   // The link-preview picture: og.jpg, a tenth of og.png's bytes and the same
   // to the eye, so Discord's media proxy and X fetch it faster. og.png stays
@@ -39,7 +45,7 @@ export default {
 
   // Shown at the top of the privacy, terms and independence pages. Move it
   // whenever any of their substance changes.
-  policiesUpdated: 'December 4, 2026',
+  policiesUpdated: 'December 20, 2026',
 
   // Where the open parts of the benchmark are published (/independence lists
   // them). '' until each is up: the page then says the link is coming.
@@ -97,6 +103,7 @@ export default {
     { href: '/sponsors', label: 'Sponsors' },
     { href: '/faq', label: 'FAQ' },
     { href: '/partners', label: 'Partners' },
+    { href: '/labs', label: 'For labs' },
     { href: '/privacy', label: 'Privacy' },
     { href: '/terms', label: 'Terms' },
     { href: 'https://github.com/vectorbench/vectorbench', label: 'Open source on GitHub' },
@@ -119,12 +126,16 @@ export default {
       sitemap: true,
       launched: {
         kind: 'home',
-        title: 'VectorBench: blind votes on AI-generated SVG',
+        // Says what the site is in the words people search for: "VectorBench"
+        // alone is shared with older projects (VectorDBBench, revec's
+        // VectorBench, Vector-Bench), so the brand rides with "AI SVG
+        // benchmark" and "leaderboard" wherever Google reads first.
+        title: 'VectorBench: the blind AI SVG benchmark and leaderboard',
         description:
-          'AI models generate SVG for the same prompt, working with code and tools in a sandbox. You compare two results without seeing which model made them, and the votes are fitted into ratings.',
+          'VectorBench is a blind benchmark of AI SVG generation. Compare two models’ SVGs for the same prompt without seeing their names; the votes set the leaderboard.',
         heading: 'Which SVG would you pick?',
         // Under the heading: what the models do and what you do. HTML.
-        lede: 'Each model writes code in a sandbox to generate its SVG, renders it, inspects it and revises it before handing it in. You compare two results for the same prompt without seeing the model names, and the votes set the ratings. <a href="/method#limits">What the ratings show</a>.',
+        lede: 'VectorBench is a blind benchmark of AI SVG generation. Each model writes code in a sandbox to generate its SVG, renders it, inspects it and revises it before handing it in. You compare two results for the same prompt without seeing the model names, and the votes set the ratings. <a href="/method#limits">What the ratings show</a>.',
         action: { href: '/arena', label: 'Start voting' },
         // The big links along the bottom of the home page.
         doors: [
@@ -185,7 +196,7 @@ export default {
       kind: 'method',
       route: '/method',
       out: 'method.html',
-      title: 'How the ranking works | VectorBench',
+      title: 'How the AI SVG benchmark works | VectorBench',
       description: 'How VectorBench generates SVGs, pairs them, counts votes and turns them into ratings, and what the ratings don’t show.',
       sitemap: true,
     },
@@ -208,11 +219,24 @@ export default {
       sitemap: true,
     },
     {
+      // What we ask a lab for (credits for its own models, access by launch
+      // day), the free codename pilot, and what a lab gets. The lab emails
+      // link here. The audience figures are filled in by src/sponsors.js
+      // from GET /api/audience, as on /sponsors.
+      id: 'labs',
+      kind: 'labs',
+      route: '/labs',
+      out: 'labs.html',
+      title: 'For labs | VectorBench',
+      description: 'What VectorBench asks an AI lab for, the free codename pilot for models that aren’t out yet, and what a lab gets. None of it moves a rating.',
+      sitemap: true,
+    },
+    {
       id: 'faq',
       kind: 'faq',
       route: '/faq',
       out: 'faq.html',
-      title: 'FAQ | VectorBench',
+      title: 'FAQ: the AI SVG benchmark | VectorBench',
       description: 'How voting works on VectorBench, how the ratings are calculated, where the SVGs come from and how to get credited.',
       sitemap: true,
     },

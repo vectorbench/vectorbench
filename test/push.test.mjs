@@ -147,26 +147,28 @@ test('a held reply goes to every device, and its tap opens X with the reply fill
   assert.equal(result.status, 'waiting_for_owner');
   assert.equal(pushed.length, 2);
   const message = await decrypt(phone, pushed.find((p) => p.url === ENDPOINT).body);
-  assert.equal(message.title, 'Reply to @someone, for 3 h');
+  assert.equal(message.title, 'Reply to @someone, for 6 h');
   assert.equal(message.body, 'The brass holds up even in the close-up.');
-  assert.equal(pushed.find((p) => p.url === ENDPOINT).headers.TTL, '10800');
+  assert.equal(pushed.find((p) => p.url === ENDPOINT).headers.TTL, '21600');
   assert.match(message.url, /^https:\/\/vectorbench\.ai\/x\/post\/\S+$/);
   assert.equal((await call('/api/dash/push/key')).data.devices, 1);
 
-  // The tap: X's composer as a reply, and the draft counted as posted by hand.
+  // The tap: X's composer as a reply. The draft is recorded opened; it waits on /dash for Sent.
   const tap = await worker.fetch(new Request(message.url), env, { waitUntil() {} });
   assert.equal(tap.status, 302);
   const to = new URL(tap.headers.get('Location'));
   assert.equal(to.origin + to.pathname, 'https://x.com/intent/post');
   assert.equal(to.searchParams.get('in_reply_to'), '987654321');
   assert.equal(to.searchParams.get('text'), 'The brass holds up even in the close-up.');
-  assert.equal(env.DB.sqlite.prepare(`SELECT status FROM x_posts WHERE reply_to = '987654321'`).get().status, 'sent');
+  const after = env.DB.sqlite.prepare(`SELECT status, opened_at FROM x_posts WHERE reply_to = '987654321'`).get();
+  assert.equal(after.status, 'draft');
+  assert.ok(after.opened_at);
 
   // A push service that is down never stops the draft being kept.
   answerWith(() => {
     throw new Error('network down');
   });
-  assert.equal((await tool('post', { text: 'Another one.', reply_to_url: 'https://x.com/someone/status/1234' })).status, 'waiting_for_owner');
+  assert.equal((await tool('post', { text: 'Another one.', reply_to_url: 'https://x.com/someone_else/status/1234' })).status, 'waiting_for_owner');
 });
 
 test('the dashboard can register its worker and manifest, and says so in its policy', async (t) => {

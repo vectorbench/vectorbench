@@ -12,6 +12,8 @@ const PRICES = {
   'claude-haiku-5-5': { input: 0.1, output: 0.5 },
   'gemini-4-carbon': { input: 2, output: 10 },
   'gemini-4-hydrogen': { input: 1.5, output: 7.5 },
+  // The reseller's base rate for it (19 Dec 2026): Google had published no price yet.
+  'gemini-helium': { input: 1.5, output: 7.5 },
   'gpt-6-astra': { input: 10, output: 50 },
   'gpt-6.1-sol': { input: 2, output: 10 },
   'gpt-6.1-terra': { input: 1, output: 5 },

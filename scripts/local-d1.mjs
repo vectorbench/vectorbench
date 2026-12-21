@@ -11,6 +11,8 @@ import { DatabaseSync } from 'node:sqlite';
 const MIGRATIONS = new URL('../migrations/', import.meta.url);
 
 const READS = /^\s*(?:SELECT|WITH|PRAGMA)\b|\bRETURNING\b/i;
+// D1 runs a query with at most 100 bound parameters; SQLite here would take 32,766.
+export const D1_MAX_PARAMS = 100;
 
 class Statement {
   constructor(db, sql, params = []) {
@@ -26,6 +28,7 @@ class Statement {
   }
 
   execute() {
+    if (this.params.length > D1_MAX_PARAMS) throw new Error('D1_ERROR: too many SQL variables: SQLITE_ERROR');
     const statement = this.db.prepare(this.sql);
     if (READS.test(this.sql)) {
       return { success: true, results: statement.all(...this.params).map((row) => ({ ...row })), meta: { changes: 0 } };

@@ -77,6 +77,13 @@ test('every indexable page but the home page has a breadcrumb back to it', () =>
   assert.equal(names['/partners'], 'Partners');
 });
 
+test('indexable pages let Google show their picture large; hidden ones stay noindex', () => {
+  for (const page of site.pages) {
+    const robots = [...read(page.out).matchAll(/<meta name="robots" content="([^"]*)">/g)].map((m) => m[1]);
+    assert.deepEqual(robots, page.noindex ? ['noindex'] : ['max-image-preview:large'], page.route);
+  }
+});
+
 test('pages kept out of search carry no structured data', () => {
   for (const page of site.pages.filter((page) => page.noindex)) {
     assert.deepEqual(structured(read(page.out)), [], page.route);
@@ -93,8 +100,51 @@ test('the home page says what the site is and who publishes it', () => {
   assert.deepEqual(website.publisher, { '@id': 'https://vectorbench.ai/#organization' });
   assert.equal(organization['@id'], 'https://vectorbench.ai/#organization');
   assert.ok(organization.description.length > 20);
+  // The other names it goes by, and its own pages elsewhere, so the name is
+  // read as this site and not the older projects that share it.
+  assert.deepEqual(website.alternateName, site.alternateNames);
+  assert.deepEqual(organization.alternateName, site.alternateNames);
+  assert.ok(organization.sameAs.includes(site.social.x));
+  assert.ok(organization.sameAs.includes(site.open.code));
+  assert.ok(organization.sameAs.includes('https://github.com/vectorbench'));
+  assert.ok(organization.sameAs.includes('https://huggingface.co/vectorbench'));
+  // The title and the first words under the heading name the topic.
+  const html = read('index.html');
+  assert.match(html.match(/<title>([^<]*)<\/title>/)[1], /VectorBench.*AI SVG benchmark/);
+  assert.match(html, /<p class="lede">VectorBench is a blind benchmark of AI SVG generation\./);
   // The leaderboard's Dataset comes from the Worker, with live numbers.
   assert.ok(!structured(read('leaderboard.html')).some((block) => block['@type'] === 'Dataset'));
+});
+
+test('every page links the icons, and the manifest describes the app', () => {
+  const png = (file) => {
+    const bytes = readFileSync(`${ROOT}${OUT}/${file}`);
+    return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+  };
+  for (const page of site.pages) {
+    const html = read(page.out);
+    // Google's result shows a square icon whose side is a multiple of 48px.
+    assert.match(html, /<link rel="icon" href="\/favicon-48.png" type="image\/png" sizes="48x48">/, page.out);
+    assert.match(html, /<link rel="icon" href="\/favicon.ico" sizes="any">/, page.out);
+    assert.match(html, /<link rel="icon" href="\/favicon.svg" type="image\/svg\+xml">/, page.out);
+  }
+  assert.deepEqual(png('favicon-48.png'), [48, 48]);
+  const svg = read('favicon.svg');
+  assert.match(svg, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 64 64">/);
+  assert.doesNotMatch(svg, /<script|href="http/);
+
+  const manifest = JSON.parse(read('site.webmanifest'));
+  assert.equal(manifest.id, '/');
+  assert.equal(manifest.scope, '/');
+  assert.equal(manifest.start_url, '/');
+  assert.equal(manifest.lang, 'en');
+  assert.match(manifest.description, /AI SVG/);
+  assert.ok(manifest.categories.length);
+  for (const icon of manifest.icons) {
+    const [width, height] = png(icon.src.slice(1));
+    assert.equal(`${width}x${height}`, icon.sizes, icon.src);
+  }
+  assert.ok(manifest.icons.some((icon) => icon.purpose === 'maskable'));
 });
 
 test('the FAQ page keeps its questions', () => {
@@ -103,7 +153,7 @@ test('the FAQ page keeps its questions', () => {
   assert.ok(faq.mainEntity.every((item) => item.name && item.acceptedAnswer.text));
 });
 
-test('robots.txt welcomes crawlers and keeps them off the API, bar the standings', () => {
+test('robots.txt welcomes crawlers and keeps them off the API, bar the standings and the link-preview cards', () => {
   assert.equal(
     read('robots.txt'),
     `# VectorBench welcomes search engines and AI assistants.
@@ -111,6 +161,15 @@ User-agent: *
 Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Allow: /
 Allow: /api/leaderboard
+Allow: /api/og/
+Disallow: /api/
+
+# X fetches the picture on a shared link; nobody else may.
+User-agent: Twitterbot
+Allow: /
+Allow: /api/leaderboard
+Allow: /api/og/
+Allow: /api/share/
 Disallow: /api/
 
 Sitemap: https://vectorbench.ai/sitemap.xml

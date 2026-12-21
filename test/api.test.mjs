@@ -524,7 +524,9 @@ test('VOTING_PAUSED stops dealing and voting and leaves the rest up', async () =
   assert.equal(refused.status, 503);
   assert.equal(refused.data.code, 'paused');
   assert.equal(one(`SELECT COUNT(*) AS n FROM votes`).n, 0);
-  assert.equal((await call('/api/leaderboard')).status, 200);
+  const standings = await call('/api/leaderboard');
+  assert.equal(standings.status, 200);
+  assert.equal(standings.headers.get('Access-Control-Allow-Origin'), '*');
   assert.equal((await call('/api/entries/fox-alpha.svg')).status, 200);
 
   delete env.VOTING_PAUSED;

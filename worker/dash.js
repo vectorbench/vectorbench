@@ -19,11 +19,12 @@
 //   GET    /api/dash/media/<id>            a post's picture
 //   POST   /api/dash/media/<id>/delete     take it off a held draft
 //   POST   /api/dash/posts/<id>/send       post it on X through the API; { by_hand: true } to record it posted by
-//                                          hand in X's composer; or { x_url } to record one that went out unrecorded
-//   GET    /x/post/<sealed id>             older emails' one-tap link: records the held draft as posted by hand and
-//                                          opens X's composer with it filled in (no sign-in: the link is the key)
+//                                          hand in X's composer (the card's Sent); or { x_url } for one that went out unrecorded
+//   POST   /api/dash/posts/<id>/opened     the card's Open on X was pressed (opened_at; it stays a draft until Sent)
+//   GET    /x/post/<sealed id>             the phone notification's one-tap link: opens X's composer with the held
+//                                          draft filled in and records it opened (no sign-in: the link is the key)
 //   GET    /api/dash/drawings/<id>         a drawing's SVG, whatever its status (previews of what's waiting)
-//   POST   /api/dash/outreach/<id>         { status, note, due }: where a credits ask stands
+//   POST   /api/dash/outreach/<id>         { status, note, due }: where a to-do row stands (sent or replied adds a touch)
 //   GET    /api/dash/push/key              notifications on the owner's devices (worker/push.js)
 //   POST   /api/dash/push/subscribe | unsubscribe | test
 
@@ -94,6 +95,7 @@ export async function dashApi(request, url, env, ctx, h) {
   if (method === 'GET' && path === '/overview') return h.json(await overview(env));
   if (method === 'POST' && (match = path.match(/^\/posts\/([0-9a-z-]{6,40})$/))) return editPost(request, env, h, match[1]);
   if (method === 'POST' && (match = path.match(/^\/posts\/([0-9a-z-]{6,40})\/send$/))) return send(request, env, h, match[1]);
+  if (method === 'POST' && (match = path.match(/^\/posts\/([0-9a-z-]{6,40})\/opened$/))) return opened(env, h, match[1]);
   if (method === 'GET' && (match = path.match(/^\/media\/([0-9a-z-]{6,40})$/))) return picture(env, h, match[1]);
   if (method === 'POST' && (match = path.match(/^\/media\/([0-9a-z-]{6,40})\/delete$/))) return detach(env, h, match[1]);
   if (method === 'GET' && (match = path.match(/^\/drawings\/([0-9A-Za-z_-]{4,60})$/))) return drawing(env, h, match[1]);
@@ -125,15 +127,25 @@ async function push(request, env, h, method, what) {
 
 /* Posts -------------------------------------------------------------------- */
 
-const POST_COLUMNS = `id, status, text, quote, source, source_url, source_text, under_text, author, reply_to, x_id, x_url, error, created_at, updated_at, sent_at`;
+const POST_COLUMNS = `id, status, text, quote, source, source_url, source_text, under_text, author, reply_to, x_id, x_url, error, created_at, updated_at, sent_at, opened_at`;
+
+// D1 runs a query with at most 100 bound parameters: past that it fails, and /dash showed no posts at all
+// from 12 Dec 2026, when two weeks of sent posts passed 100.
+const MAX_PARAMS = 100;
 
 async function withMedia(env, rows) {
   if (!rows.length) return [];
-  const { results } = await env.DB.prepare(
-    `SELECT id, post_id, type, name, bytes FROM x_media WHERE post_id IN (${rows.map(() => '?').join(', ')}) AND attached = 1 ORDER BY created_at, id`,
-  )
-    .bind(...rows.map((r) => r.id))
-    .all();
+  const results = [];
+  // A post's pictures all come back in its own chunk, in order.
+  for (let at = 0; at < rows.length; at += MAX_PARAMS) {
+    const ids = rows.slice(at, at + MAX_PARAMS).map((r) => r.id);
+    const found = await env.DB.prepare(
+      `SELECT id, post_id, type, name, bytes FROM x_media WHERE post_id IN (${ids.map(() => '?').join(', ')}) AND attached = 1 ORDER BY created_at, id`,
+    )
+      .bind(...ids)
+      .all();
+    results.push(...found.results);
+  }
   return rows.map((row) => ({ ...row, quote: Boolean(row.quote), media: results.filter((m) => m.post_id === row.id).map(({ post_id, ...m }) => m) }));
 }
 
@@ -228,6 +240,17 @@ async function send(request, env, h, id) {
   return h.json({ post: result.post });
 }
 
+/** Records that a held draft was opened in X's composer (the first time). It stays a draft: Sent says it went out. */
+async function markOpened(env, id) {
+  await env.DB.prepare(`UPDATE x_posts SET opened_at = ? WHERE id = ? AND opened_at IS NULL`).bind(now(), id).run();
+}
+
+async function opened(env, h, id) {
+  await onePost(env, h, id);
+  await markOpened(env, id);
+  return h.json({ post: await onePost(env, h, id) });
+}
+
 /** Records a held draft as posted by hand on X. No post id: X's composer doesn't hand it back. */
 async function markByHand(env, id) {
   await env.DB.prepare(`UPDATE x_posts SET status = 'sent', x_id = NULL, x_url = NULL, error = NULL, sent_at = ?, updated_at = ? WHERE id = ? AND status IN ('draft', 'failed')`)
@@ -237,15 +260,16 @@ async function markByHand(env, id) {
 
 const HAND_MS = 24 * 60 * 60 * 1000;
 
-/** A one-tap link for a held draft (owner emails no longer carry it; old ones still work) (GET /x/post/<sealed id>). */
+/** A one-tap link for a held draft, sent to the owner's phone (worker/push.js) (GET /x/post/<sealed id>). */
 export async function handLink(env, h, id) {
   return `https://vectorbench.ai/x/post/${await seal(await h.signingSecret(env), 'xpost', { id }, HAND_MS)}`;
 }
 
 /**
- * GET /x/post/<sealed id>: the email's link. Records the draft as posted by
- * hand and sends the owner on to X's composer with it filled in. A link that
- * isn't ours, or has run out, is the 404 page (null).
+ * GET /x/post/<sealed id>: the notification's link. Sends the owner on to X's
+ * composer with the draft filled in, and records it opened. It stays on /dash
+ * until he marks it Sent there (or it expires). A link that isn't ours, or has
+ * run out, is the 404 page (null).
  */
 export async function postByHand(request, url, env, h) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
@@ -254,8 +278,7 @@ export async function postByHand(request, url, env, h) {
   if (!data?.id) return null;
   const post = await env.DB.prepare(`SELECT ${POST_COLUMNS} FROM x_posts WHERE id = ?`).bind(String(data.id)).first();
   if (!post) return null;
-  // Opening it is taken as posting it; the page can bring it back if it never went out.
-  if (post.status === 'draft' || post.status === 'failed') await markByHand(env, post.id);
+  await markOpened(env, post.id);
   return new Response(null, { status: 302, headers: { Location: intentUrl(post), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
 }
 
@@ -313,12 +336,16 @@ async function drawing(env, h, id) {
   });
 }
 
-const OUTREACH_STATUS = new Set(['todo', 'sent', 'replied', 'granted', 'declined', 'parked']);
+const OUTREACH_STATUS = new Set(['todo', 'sent', 'replied', 'talking', 'granted', 'declined', 'parked']);
 const FOLLOW_UP_DAYS = 7;
+// Each row with its latest touch (scripts/todo.mjs records them) and how many there are.
+const OUTREACH_ROWS = `SELECT o.*, t.at AS touch_at, t.direction AS touch_direction, t.channel AS touch_channel, t.summary AS touch_summary,
+    (SELECT COUNT(*) FROM outreach_touches c WHERE c.row_id = o.id) AS touches
+  FROM outreach o LEFT JOIN outreach_touches t ON t.id = (SELECT u.id FROM outreach_touches u WHERE u.row_id = o.id ORDER BY u.at DESC, u.id DESC LIMIT 1)`;
 
 async function editOutreach(request, env, h, id) {
   const data = await h.body(request);
-  const row = await env.DB.prepare(`SELECT status FROM outreach WHERE id = ?`).bind(id).first();
+  const row = await env.DB.prepare(`SELECT status, channel FROM outreach WHERE id = ?`).bind(id).first();
   if (!row) throw new h.HttpError(404, 'No such ask.');
   const sets = [];
   const values = [];
@@ -342,7 +369,12 @@ async function editOutreach(request, env, h, id) {
     values.push(due);
   }
   if (sets.length) await env.DB.prepare(`UPDATE outreach SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`).bind(...values, now(), id).run();
-  return h.json({ outreach: await env.DB.prepare(`SELECT * FROM outreach WHERE id = ?`).bind(id).first() });
+  // Marked sent (from to do) or replied here: kept as a touch, as `npm run todo -- touch` would.
+  const touched = data.status === 'sent' && row.status === 'todo' ? ['out', 'Marked sent on /dash'] : data.status === 'replied' && (row.status === 'todo' || row.status === 'sent') ? ['in', 'Marked replied on /dash'] : null;
+  if (touched) {
+    await env.DB.prepare(`INSERT INTO outreach_touches (row_id, at, direction, channel, summary) VALUES (?, ?, ?, ?, ?)`).bind(id, now(), touched[0], row.channel ?? null, touched[1]).run();
+  }
+  return h.json({ outreach: await env.DB.prepare(`${OUTREACH_ROWS} WHERE o.id = ?`).bind(id).first() });
 }
 
 /* The site's numbers ------------------------------------------------------- */
@@ -427,7 +459,7 @@ async function overview(env) {
     ),
     safe(() => rows(`SELECT id, text FROM prompts WHERE active = 1 ORDER BY created_at DESC`)),
     safe(() => rows(`SELECT COALESCE(name, credit_handle) AS name, credit_platform, credit_handle, last_used_at FROM partners WHERE status = 'approved' ORDER BY decided_at`)),
-    safe(() => rows(`SELECT * FROM outreach ORDER BY sort, id`)),
+    safe(() => rows(`${OUTREACH_ROWS} ORDER BY o.sort, o.id`)),
     safe(() => env.DB.prepare(`SELECT MAX(created_at) AS at FROM votes`).first()),
   ]);
 
@@ -454,6 +486,8 @@ async function overview(env) {
     },
     x: { handle: HANDLE, api: Boolean(xKeys(env)), bot: Boolean(env.BOT_TOKEN), limit: Number(env.X_POST_LIMIT) || POST_LIMIT, sentThisWeek: sentCount?.week ?? null, grokToday: sentCount?.today ?? null, repostsToday: sentCount?.reposts ?? null },
     posts: posts ?? [],
+    // So the page says the posts didn't load, rather than that nothing waits.
+    postsFailed: posts === null,
     outreach,
   };
 }

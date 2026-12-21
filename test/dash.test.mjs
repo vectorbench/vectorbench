@@ -143,6 +143,49 @@ test('the outreach tracker keeps where each ask stands', async () => {
   assert.equal((await call('/api/dash/outreach/example-ask', { method: 'POST', as: 'owner', origin: 'https://evil.example', body: { status: 'sent' } })).status, 403);
 });
 
+test('outreach rows per person: channels backfilled, touches kept, the latest one on /dash', async () => {
+  const { env, call } = await dash();
+  const { insert, matchMail, parse, replies, touch } = await import('../scripts/todo.mjs');
+  const run = async (statements) => { for (const statement of [].concat(statements)) await env.DB.prepare(statement).run(); };
+  const overview = async () => (await call('/api/dash/overview', { as: 'owner' })).data.outreach;
+  // The older rows came through the rebuild, each with the channel it went by.
+  const before = await overview();
+  assert.ok(before.every((o) => o.person === null && o.touches === 0 && o.touch_at === null));
+
+  await run(insert(parse(['add', 'deepmind-doe-email', 'Email to Jane Doe', '--lab', 'Google DeepMind', '--person', 'Jane Doe', '--channel', 'email', '--address', 'jane@deepmind.example', '--wave', '1'])));
+  await run(touch(parse(['touch', 'deepmind-doe-email', 'out', 'Letter on launch-day access', '--ref', '3f9a1c2b7d0e'])));
+  let row = (await overview()).find((o) => o.id === 'deepmind-doe-email');
+  assert.equal(row.status, 'sent');
+  assert.ok(row.sent_at);
+  assert.equal(row.touch_direction, 'out');
+  assert.equal(row.touch_channel, 'email');
+  assert.equal(row.touches, 1);
+
+  const { matches } = matchMail([{ id: 'mx-0000000a', received_at: new Date().toISOString(), from_address: 'jane@deepmind.example', subject: 'Re: launch-day access' }], [row]);
+  for (const reply of replies(matches, new Set())) await run(reply.sql);
+  row = (await overview()).find((o) => o.id === 'deepmind-doe-email');
+  assert.equal(row.status, 'replied');
+  assert.equal(row.due, new Date().toISOString().slice(0, 10));
+  assert.equal(row.touch_direction, 'in');
+  assert.equal(row.touch_summary, 'Email: Re: launch-day access');
+  assert.equal(row.touches, 2);
+
+  // Talking is a status; a reply later doesn't move it back to replied.
+  assert.equal((await call('/api/dash/outreach/deepmind-doe-email', { method: 'POST', as: 'owner', body: { status: 'talking' } })).data.outreach.status, 'talking');
+  await run(touch(parse(['touch', 'deepmind-doe-email', 'in', 'Call booked'])));
+  assert.equal((await overview()).find((o) => o.id === 'deepmind-doe-email').status, 'talking');
+
+  // Marked sent on /dash: a touch out, so the LinkedIn notes the owner sends himself have a history too.
+  await run(insert(parse(['add', 'deepmind-doe-linkedin', 'LinkedIn note to Jane Doe', '--lab', 'Google DeepMind', '--person', 'Jane Doe', '--channel', 'linkedin', '--ask', 'Hi Jane'])));
+  const marked = (await call('/api/dash/outreach/deepmind-doe-linkedin', { method: 'POST', as: 'owner', body: { status: 'sent' } })).data.outreach;
+  assert.equal(marked.touch_summary, 'Marked sent on /dash');
+  assert.equal(marked.touch_channel, 'linkedin');
+
+  await assert.rejects(env.DB.prepare(`UPDATE outreach SET channel = 'fax' WHERE id = 'deepmind-doe-email'`).run());
+  await assert.rejects(env.DB.prepare(`UPDATE outreach SET status = 'won' WHERE id = 'deepmind-doe-email'`).run());
+  await assert.rejects(env.DB.prepare(`INSERT INTO outreach_touches (row_id, at, direction, summary) VALUES ('x', 'now', 'sideways', 'x')`).run());
+});
+
 test('drawings waiting for review show to the owner only, sandboxed', async () => {
   const { env, call } = await dash();
   const at = new Date().toISOString();
@@ -190,6 +233,29 @@ test('the posts are Grok Bot’s: what it held for the owner, and what went out'
   assert.equal(data.x.grokToday, 1);
 });
 
+test('past 100 posts the held drafts still come through, with their pictures (D1 binds at most 100 parameters)', async () => {
+  const { env, call } = await dash();
+  await held(env);
+  const add = env.DB.sqlite.prepare(`INSERT INTO x_posts (id, kind, status, text, author, created_at, updated_at, sent_at) VALUES (?, 'site', 'sent', ?, 'grok', ?, ?, ?)`);
+  const at = new Date().toISOString();
+  for (let i = 0; i < 150; i++) add.run(`sent-${i}`, `Post ${i}`, at, at, at);
+  const { data } = await call('/api/dash/overview', { as: 'owner' });
+  assert.equal(data.postsFailed, false);
+  assert.equal(data.posts.length, 151);
+  assert.equal(data.posts[0].id, 'held-one', 'drafts first');
+  assert.equal(data.posts[0].media.length, 1);
+});
+
+test('a posts query that fails says so, rather than that nothing waits', async () => {
+  const { env, call } = await dash();
+  await held(env);
+  env.DB.sqlite.exec('DROP TABLE x_media');
+  const { status, data } = await call('/api/dash/overview', { as: 'owner' });
+  assert.equal(status, 200);
+  assert.equal(data.postsFailed, true);
+  assert.deepEqual(data.posts, []);
+});
+
 test('approving a held reply: edit the words, take a picture off, send', async (t) => {
   const { call, env } = await dash({ vars: X_KEYS });
   const id = await held(env, { id: 'held-two' });
@@ -229,7 +295,7 @@ test('approving a held reply: edit the words, take a picture off, send', async (
   assert.equal(asked.length, 2);
 });
 
-test('a held reply or quote is posted by hand: the one-tap link records it and opens X’s composer', async () => {
+test('a held reply or quote is posted by hand: the one-tap link opens X’s composer, and Sent records it', async () => {
   const { call, env } = await dash();
   const { handLink } = await import('../worker/dash.js');
   const h = { signingSecret: async () => 'test-secret' };
@@ -239,22 +305,33 @@ test('a held reply or quote is posted by hand: the one-tap link records it and o
   const opened = await call(new URL(link).pathname);
   assert.equal(opened.status, 302);
   assert.equal(opened.headers.get('Location'), 'https://x.com/intent/post?text=which+one+would+you+ship%3F&in_reply_to=55');
-  const row = env.DB.sqlite.prepare(`SELECT status, x_id, sent_at FROM x_posts WHERE id = ?`).get(id);
-  assert.equal(row.status, 'sent');
-  assert.equal(row.x_id, null);
-  assert.ok(row.sent_at);
-  // Opening it again just opens X again.
+  // Opening is recorded, but it stays a draft until the owner says it went out.
+  const row = env.DB.sqlite.prepare(`SELECT status, sent_at, opened_at FROM x_posts WHERE id = ?`).get(id);
+  assert.equal(row.status, 'draft');
+  assert.equal(row.sent_at, null);
+  assert.ok(row.opened_at);
+  // Opening it again just opens X again; the first opening is the one kept.
   assert.equal((await call(new URL(link).pathname)).status, 302);
+  assert.equal(env.DB.sqlite.prepare(`SELECT opened_at FROM x_posts WHERE id = ?`).get(id).opened_at, row.opened_at);
   // Not ours, or changed: the 404 page.
   assert.equal((await call('/x/post/abc.' + '0'.repeat(64))).status, 404);
   const path = new URL(link).pathname;
   assert.equal((await call(path.slice(0, -1) + (path.endsWith('0') ? '1' : '0'))).status, 404);
 
-  // It never went out: back to approve, then recorded from the page instead.
-  assert.equal((await call(`/api/dash/posts/${id}`, { method: 'POST', as: 'owner', body: { status: 'draft' } })).data.post.status, 'draft');
+  // The card's Open on X records the same; only the owner can.
+  const other = await held(env, { id: 'hand-two', text: 'the other one' });
+  assert.equal((await call(`/api/dash/posts/${other}/opened`, { method: 'POST', body: {} })).status, 404);
+  const fromCard = await call(`/api/dash/posts/${other}/opened`, { method: 'POST', as: 'owner', body: {} });
+  assert.equal(fromCard.data.post.status, 'draft');
+  assert.ok(fromCard.data.post.opened_at);
+
+  // Sent: recorded as posted by hand, and off the list to approve.
   const byHand = await call(`/api/dash/posts/${id}/send`, { method: 'POST', as: 'owner', body: { by_hand: true } });
   assert.equal(byHand.data.post.status, 'sent');
   assert.equal(byHand.data.post.x_id, null);
+  assert.ok(byHand.data.post.sent_at);
+  // It never went out after all: back to approve.
+  assert.equal((await call(`/api/dash/posts/${id}`, { method: 'POST', as: 'owner', body: { status: 'draft' } })).data.post.status, 'draft');
 });
 
 test('a post that went out through the API can’t be brought back', async (t) => {

@@ -23,6 +23,15 @@ worker/fonts/DejaVuSans.ttf
   Used under the Bitstream Vera Fonts license; the full terms are in
   worker/fonts/DejaVu-LICENSE.txt, which must travel with the font.
 
+worker/fonts/ArchivoDisplay.ttf, ArchivoText.ttf, ArchivoStrong.ttf
+  Static instances of the Archivo variable font (Latin subset, from
+  @fontsource-variable/archivo), each set at one width and weight and
+  renamed, made with fontTools for the link-preview cards (worker/og.js).
+  Copyright 2020 The Archivo Project Authors
+  (https://github.com/Omnibus-Type/Archivo). Licensed under the SIL Open
+  Font License 1.1; the full terms are in worker/fonts/Archivo-LICENSE.txt,
+  which must travel with the fonts.
+
 
 Not in this repository
 ----------------------

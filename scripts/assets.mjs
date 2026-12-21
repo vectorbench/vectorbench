@@ -2,8 +2,13 @@
 //   favicon.ico (16/32/48), favicon-48.png, apple-touch-icon.png,
 //   icon-192.png, icon-512.png, icon-maskable-512.png, og.png, og.jpg
 //   (og.jpg is the link-preview picture, site.config.mjs; og.png is for X posts)
-//   (all icons are brand/avatar.png, resized)
+//   (all icons are brand/avatar.png, resized; public/favicon.svg is the same
+//   avatar drawn by hand as a vector, and isn't written here. The two 512px
+//   PNGs were then cut to a 256-color palette, which looks the same and
+//   weighs half: redo that if they are generated again)
 //   brand/x-banner.png (the X profile banner), brand/avatar.png (X and Discord)
+//   worker/og-sky.jpg (the link-preview picture's sky with no wordmark: the
+//   background the Worker writes a model's rank and rating on, worker/og.js)
 //
 // Run with `npm run assets` after changing src/brand.js or the scene.
 // OG_TIME=<seconds> picks a different beam angle for og.png.
@@ -135,6 +140,15 @@ await bannerPage.waitForFunction(() => window.__ready === true, null, { timeout:
 await mkdir(BRAND, { recursive: true });
 await bannerPage.screenshot({ path: `${BRAND}/x-banner.png`, scale: 'css' });
 
+// The sky the Worker writes the standings on (worker/og.js): the link-preview
+// picture with no wordmark, the same size.
+const skyPage = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
+skyPage.on('pageerror', (error) => console.error('sky page error:', error.message));
+await writeFile(`${CACHE}/sky.html`, (await readFile(`${CACHE}/index.html`, 'utf8')).replace(/<div class="card">[\s\S]*?<\/p>\n<\/div>\n/, ''));
+await skyPage.goto(`http://127.0.0.1:${server.address().port}/sky.html?t=${process.env.OG_TIME ?? 13}`);
+await skyPage.waitForFunction(() => window.__ready === true, null, { timeout: 30000 });
+await skyPage.screenshot({ path: 'worker/og-sky.jpg', scale: 'css', type: 'jpeg', quality: 82 });
+
 // The profile picture on X and Discord, which crop it to a circle: the same
 // scene seen close up, at the moment the beams lie at the mark's angle.
 const avatar = { width: 720, height: 720 };
@@ -154,6 +168,7 @@ await browser.close();
 server.close();
 console.log(`wrote ${OUT}/: favicon.ico favicon-48.png apple-touch-icon.png icon-192.png icon-512.png icon-maskable-512.png og.png og.jpg`);
 console.log(`wrote ${BRAND}/x-banner.png avatar.png`);
+console.log('wrote worker/og-sky.jpg');
 
 // --- Helpers ---------------------------------------------------------------
 

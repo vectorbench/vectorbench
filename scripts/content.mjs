@@ -87,6 +87,19 @@ export const partnerRules = [
 ];
 
 /**
+ * The terms of the free codename pilot, word for word on /labs and
+ * /independence#pilot, so the two pages can't drift apart. HTML: links and
+ * plain text only. Decided by the owner on 20 December 2026.
+ */
+export const codenameTerms = [
+  'It’s rated in public with every other model from its first vote, marked “Stealth test model”, with no maker named.',
+  'We generate its SVGs with access the lab gives us, or the lab runs our harness itself with <code>npx vectorbench draw</code>, as <a href="/partners">partners</a> can, and sends us the SVGs. Either way it gets the same request, the same sandbox and the same budget as every other model, and its first finished answer is kept.',
+  'No private results and no private best-of-several. The lab sees what everyone sees, when everyone sees it.',
+  'The lab can withdraw a codename at any time. The model leaves the Battle Room and the leaderboard, and its SVGs and votes stay in the record.',
+  'When the model is released, we name the lab and the model, and every variant the lab entered under a codename.',
+];
+
+/**
  * What a partner pastes into their agent (/partners has a Copy button for
  * it, and it is the kit's README): fetch the kit, draw every request, zip
  * the drawings. `origin` is the site's address.

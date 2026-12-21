@@ -42,8 +42,15 @@ export const FULL_FRAME = /* glsl */ `
   }
 `;
 
-export function createGL(canvas, { preserveDrawingBuffer = false } = {}) {
-  const gl = canvas.getContext('webgl2', {
+/**
+ * The canvas's WebGL2 context, or null. A canvas has only one: asked for
+ * again, the same one comes back. The GPU sets a new one up in the
+ * background, but the first call that needs an answer from it waits until
+ * that is done (100 to 200 ms, cold), so src/main.js asks early and calls
+ * createGL a little later.
+ */
+export const contextFor = (canvas, { preserveDrawingBuffer = false } = {}) =>
+  canvas.getContext('webgl2', {
     alpha: false,
     antialias: false,
     depth: false,
@@ -52,6 +59,9 @@ export function createGL(canvas, { preserveDrawingBuffer = false } = {}) {
     powerPreference: 'default',
     preserveDrawingBuffer,
   });
+
+export function createGL(canvas, { preserveDrawingBuffer = false } = {}) {
+  const gl = contextFor(canvas, { preserveDrawingBuffer });
   if (!gl) return null;
 
   const has = (name) => !!gl.getExtension(name);

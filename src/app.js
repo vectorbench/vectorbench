@@ -13,4 +13,4 @@ import { installTips } from './tip.js';
 countView();
 installTips();
 retireSponsors();
-({ sponsors: mountSponsors, arena: mountArena, leaderboard: mountLeaderboard, partners: mountPartners, sources: mountSources, preview: mountPreview })[document.body.dataset.page]?.();
+({ sponsors: mountSponsors, labs: mountSponsors, arena: mountArena, leaderboard: mountLeaderboard, partners: mountPartners, sources: mountSources, preview: mountPreview })[document.body.dataset.page]?.();

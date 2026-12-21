@@ -17,6 +17,8 @@ const head = (title, description, extra = '') => `<!doctype html>
     <meta name="description" content="${description}">${extra}
     <meta property="og:title" content="${title}">
     <meta property="og:description" content="${description}">
+    <meta property="og:image" content="https://vectorbench.ai/og.jpg">
+    <meta property="og:image:alt" content="VectorBench: a pulsar">
   </head>`;
 
 const TABLE = `<table class="standings" id="standings" hidden>
@@ -76,6 +78,9 @@ let copies = 0;
  * to be ranked), echo with none, and a leaderboard that is open unless
  * `open` is false.
  */
+// What the asset server answers for a page's other spellings (html_handling auto-trailing-slash).
+const MOVED = { '/faq/': '/faq', '/faq.html': '/faq', '/index.html': '/', '/leaderboard/': '/leaderboard' };
+
 async function site({ open = true, pairs = PAIRS, pages = PAGES, names = {}, vars = {} } = {}) {
   const { default: worker } = await import(`../worker/index.js?seo=${++copies}`);
   const DB = openLocalD1();
@@ -102,7 +107,8 @@ async function site({ open = true, pairs = PAIRS, pages = PAGES, names = {}, var
     ASSETS: {
       async fetch(request) {
         asked.push(request);
-        const { pathname } = new URL(request.url);
+        const { pathname, search } = new URL(request.url);
+        if (pathname in MOVED) return new Response(null, { status: 307, headers: { Location: MOVED[pathname] + search } });
         if (!(pathname in pages)) return new Response(NOT_FOUND, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
         const type = pathname.endsWith('.xml') ? 'application/xml' : 'text/html; charset=utf-8';
         return new Response(pages[pathname], {
@@ -184,7 +190,7 @@ test('the leaderboard page carries the standings in its HTML', async () => {
 test('the leaderboard’s description names the leader, and its structured data is valid', async () => {
   const { get, total } = await site();
   const { text } = await get('/leaderboard');
-  const line = `Alpha 1 leads 3 AI models on VectorBench’s blind SVG generation leaderboard, from ${total} votes. Ratings with 95% intervals, updated as votes arrive.`;
+  const line = `Alpha 1 leads 3 AI models on VectorBench’s blind AI SVG leaderboard, from ${total} votes, with 95% intervals, updated live.`;
   assert.equal(meta(text, 'name', 'description'), line);
   assert.equal(meta(text, 'property', 'og:description'), line);
 
@@ -194,6 +200,7 @@ test('the leaderboard’s description names the leader, and its structured data 
   assert.equal(dataset.url, `${SITE}/leaderboard`);
   assert.deepEqual(dataset.creator, { '@type': 'Organization', name: 'VectorBench', url: `${SITE}/` });
   assert.equal(dataset.isAccessibleForFree, true);
+  assert.equal(dataset.license, 'https://creativecommons.org/licenses/by/4.0/');
   assert.ok(!Number.isNaN(Date.parse(dataset.dateModified)));
   assert.match(dataset.measurementTechnique, /Bradley-Terry/);
   assert.ok(dataset.variableMeasured.length);
@@ -211,6 +218,32 @@ test('the leaderboard’s description names the leader, and its structured data 
   );
   // The structured data sits in the head.
   assert.ok(text.indexOf('application/ld+json') < text.indexOf('</head>'));
+});
+
+test('the leaderboard’s and a model’s link-preview picture is its own card, the same for X', async () => {
+  const { get, ratings } = await site();
+  const board = await get('/leaderboard');
+  const r = ratings();
+  const image = meta(board.text, 'property', 'og:image');
+  assert.match(image, /^https:\/\/vectorbench\.ai\/api\/og\/leaderboard\.png\?v=[0-9a-z]+$/);
+  assert.equal(meta(board.text, 'name', 'twitter:image'), image);
+  assert.equal(
+    meta(board.text, 'property', 'og:image:alt'),
+    `Alpha 1 leads 3 AI models on VectorBench’s blind AI SVG leaderboard, rated ${count(Math.round(r.get('alpha').rating))}`,
+  );
+  // One of each: the site-wide picture is replaced, not joined.
+  assert.equal(board.text.match(/property="og:image"/g).length, 1);
+  assert.equal(board.text.includes('/og.jpg'), false);
+
+  const alpha = await get('/models/alpha');
+  const card = meta(alpha.text, 'property', 'og:image');
+  assert.match(card, /^https:\/\/vectorbench\.ai\/api\/og\/models\/alpha\.png\?v=[0-9a-z]+$/);
+  assert.equal(meta(alpha.text, 'name', 'twitter:image'), card);
+  assert.equal(meta(alpha.text, 'property', 'og:image:alt'), `Alpha 1 is rank 1 of 3 on VectorBench’s blind AI SVG leaderboard, rated ${count(Math.round(r.get('alpha').rating))}`);
+
+  const delta = await get('/models/delta');
+  assert.match(meta(delta.text, 'property', 'og:image'), /\/api\/og\/models\/delta\.png\?v=/);
+  assert.equal(meta(delta.text, 'property', 'og:image:alt'), `Delta 1 on VectorBench’s blind AI SVG leaderboard: rated ${count(Math.round(r.get('delta').rating))}, not ranked yet`);
 });
 
 test('models that share rank 1 share the lead', async () => {
@@ -247,12 +280,13 @@ test('a model’s page is the template filled in, indexable, at its own address'
   assert.equal(page.status, 200);
   const r = ratings().get('alpha');
 
-  assert.match(page.text, /<title>Alpha 1 SVG generation rating \| VectorBench<\/title>/);
-  assert.equal(meta(page.text, 'property', 'og:title'), 'Alpha 1 SVG generation rating | VectorBench');
-  const description = `Alpha 1 (A Lab) is rank 1 of 3 on VectorBench’s blind leaderboard of AI SVG generation: a rating of ${count(Math.round(r.rating))} from 130 votes, and its record against every other model.`;
+  assert.match(page.text, /<title>Alpha 1 SVG benchmark rating \| VectorBench<\/title>/);
+  assert.equal(meta(page.text, 'property', 'og:title'), 'Alpha 1 SVG benchmark rating | VectorBench');
+  const description = `Alpha 1 (A Lab) is rank 1 of 3 on VectorBench’s blind AI SVG leaderboard: rated ${count(Math.round(r.rating))} from 130 votes, and its head-to-head record.`;
   assert.equal(meta(page.text, 'name', 'description'), description);
   assert.equal(meta(page.text, 'property', 'og:description'), description);
-  assert.equal(page.text.includes('name="robots"'), false);
+  // The template's noindex is gone; the only robots tag left lets Google show the picture large.
+  assert.deepEqual([...page.text.matchAll(/<meta name="robots" content="([^"]*)">/g)].map((m) => m[1]), ['max-image-preview:large']);
   assert.equal(page.headers.get('X-Robots-Tag'), null);
   assert.equal(page.text.match(/<link rel="canonical" href="([^"]*)">/)[1], `${SITE}/models/alpha`);
   assert.equal(meta(page.text, 'property', 'og:url'), `${SITE}/models/alpha`);
@@ -344,6 +378,30 @@ test('/models leads to the leaderboard, and a trailing slash is dropped', async 
   assert.equal(slashed.headers.get('Location'), `${SITE}/models/alpha`);
 });
 
+test('a page’s other spellings move to its address for good, in one hop', async () => {
+  const { get } = await site();
+  for (const [path, to] of Object.entries(MOVED)) {
+    for (const method of ['GET', 'HEAD']) {
+      const moved = await get(path, { method });
+      assert.equal(moved.status, 301, `${method} ${path}`);
+      assert.equal(moved.headers.get('Location'), SITE + to, path);
+    }
+  }
+  assert.equal((await get('/faq/?ref=x')).headers.get('Location'), `${SITE}/faq?ref=x`);
+  // Anything else the asset server answers is passed on as it is.
+  assert.equal((await get('/nowhere/')).status, 404);
+});
+
+test('descriptions fit in a search result, however long the names', async () => {
+  const long = { alpha: 'Alpha Ultra Long Name Model 9.9 Preview', bravo: 'Bravo Ultra Long Name Model 9.9 Preview', charlie: 'Charlie Ultra Long Name Model 9.9' };
+  const { get } = await site({ names: long, pairs: [...PAIRS, ['bravo', 'delta', 25, 25, 2], ['charlie', 'delta', 30, 30, 2]] });
+  for (const path of ['/leaderboard', '/models/alpha', '/models/bravo', '/models/delta']) {
+    const description = meta((await get(path)).text, 'name', 'description').replace(/&[^;]+;/g, 'x');
+    assert.ok(description.length <= 155, `${path}: ${description.length}`);
+    assert.ok(description.includes('AI SVG'), path);
+  }
+});
+
 test('a template missing one of its markers is a 404, not a broken page', async (t) => {
   const logged = t.mock.method(console, 'error', () => {});
   const { get } = await site({ pages: { ...PAGES, '/templates/model': PAGES['/templates/model'].replace('id="model-facts"', '') } });
@@ -417,7 +475,7 @@ test('a name from the database is escaped wherever it is written', async () => {
 
   const page = await get('/models/alpha');
   assert.equal(inside(page.text, 'model-name'), escaped);
-  assert.match(page.text, new RegExp(`<title>${escaped.replace(/[&]/g, '\\$&')} SVG generation rating \\| VectorBench</title>`));
+  assert.match(page.text, new RegExp(`<title>${escaped.replace(/[&]/g, '\\$&')} SVG benchmark rating \\| VectorBench</title>`));
   assert.ok(meta(page.text, 'name', 'description').startsWith(`${escaped} (A Lab)`));
   assert.equal(page.text.includes('<b>pha'), false);
   assert.equal(page.text.includes('<script>alert'), false);

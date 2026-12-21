@@ -9,8 +9,9 @@
   // The arena API (worker/). Outside /api/ everything is a static file, except
   // the few pages the Worker writes the live standings into (worker/seo.js).
   "main": "worker/index.js",
-  // The font the share pictures set a drawing's text in (worker/share.js).
-  "rules": [{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }],
+  // The fonts the share pictures and link-preview cards are set in, and the
+  // cards' sky (worker/share.js, worker/og.js).
+  "rules": [{ "type": "Data", "globs": ["**/*.ttf", "**/*.jpg"], "fallthrough": true }],
   // Unmatched routes get dist/404.html with a 404 status.
   "assets": {
     "directory": "./dist",
@@ -18,8 +19,11 @@
     "not_found_handling": "404-page",
     "html_handling": "auto-trailing-slash",
     // A pattern with no * matches that one path only: "/" is the home page,
-    // not everything. "/models/*" doesn't cover "/models" itself.
-    "run_worker_first": ["/api/*", "/dash", "/mcp", "/", "/leaderboard", "/models", "/models/*", "/s/*", "/sitemap.xml", "/llms.txt"]
+    // not everything. "/models/*" doesn't cover "/models" itself. A * spans
+    // slashes. The last four are the other spellings of a page's address
+    // (/faq/, /faq.html, /index.html, /faq/index), which the asset server
+    // redirects with a 307: the Worker makes that a 301 (worker/index.js permanent).
+    "run_worker_first": ["/api/*", "/dash", "/mcp", "/", "/leaderboard", "/models", "/models/*", "/s/*", "/sitemap.xml", "/llms.txt", "/*/", "/*.html", "/index", "/*/index"]
   },
   // Models, prompts, drawings, votes and the fitted ratings. The database
   // lives in eastern North America (enam), between most voters.

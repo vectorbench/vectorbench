@@ -30,8 +30,10 @@ async function bot(vars = {}) {
     MEDIA: bucket(),
     SESSION_SECRET: 'test-secret',
     BOT_TOKEN: TOKEN,
-    // Most tests here post links freely; the rule that keeps links for releases has its own test.
+    // Most tests here post links freely; no links (the default) and the rule that keeps links
+    // for releases have their own tests.
     BOT_LINKS_ANY: '1',
+    BOT_DAILY_LINKS: '20',
     ...X_KEYS,
     ...vars,
   };
@@ -56,17 +58,31 @@ async function bot(vars = {}) {
   return { env, rpc, tool };
 }
 
-/** Stands in for X: every post gets the next id; pictures are counted. */
-function fakeX(t) {
+/**
+ * Stands in for X: every post gets the next id; pictures are counted. As X's API on a
+ * pay-per-use plan does, it refuses a reply unless it is under one of our own posts or
+ * under a post whose author mentioned or quoted us (`summoned`).
+ */
+function fakeX(t, { summoned = [] } = {}) {
   const posted = [];
+  const ours = new Set();
   let id = 100;
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     const address = String(url);
     if (address.startsWith('https://vectorbench.ai/api/share/') || address === 'https://vectorbench.ai/og.png') return new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/png' } });
     if (address.endsWith('/2/media/upload')) return Response.json({ data: { id: 'm1' } });
     if (address.endsWith('/2/tweets')) {
-      posted.push(JSON.parse(init.body));
-      return Response.json({ data: { id: String(++id) } }, { status: 201 });
+      const body = JSON.parse(init.body);
+      const under = body.reply?.in_reply_to_tweet_id;
+      if (under && !ours.has(under) && !summoned.includes(under)) {
+        return Response.json(
+          { title: 'Forbidden', status: 403, detail: 'Reply to this conversation is not allowed because you have not been mentioned or otherwise engaged by the author of the post you are replying to.' },
+          { status: 403 },
+        );
+      }
+      posted.push(body);
+      ours.add(String(++id));
+      return Response.json({ data: { id: String(id) } }, { status: 201 });
     }
     return new Response('nope', { status: 404 });
   });
@@ -121,35 +137,92 @@ test('a reply or an unknown @name waits for the owner; nothing reaches X', async
   assert.deepEqual(rows.map((r) => ({ ...r })), [{ status: 'draft', reply_to: '55' }, { status: 'draft', reply_to: null }]);
 });
 
-test('only 3 replies to other people a day are drafted; our own thread and other posts are not counted', async (t) => {
+test('replies X refused are a standing queue: 12 wait at most, recent_posts counts them, and a dismissed one makes room', async (t) => {
   fakeX(t);
   const { env, tool } = await bot();
-  for (const id of [1, 2, 3]) assert.equal((await tool('post', { text: `reply ${id}`, reply_to_url: `https://x.com/someone/status/${id}` })).value.status, 'waiting_for_owner');
-  const fourth = await tool('post', { text: 'reply 4', reply_to_url: 'https://x.com/someone/status/4' });
-  assert.match(fourth.error ?? fourth.value?.error ?? JSON.stringify(fourth), /replies to other people's posts are drafted/);
-  assert.equal(env.DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM x_posts WHERE reply_to IS NOT NULL`).get().n, 3);
-  // A dismissed one still counts; a post that isn't a reply is still allowed.
-  env.DB.sqlite.prepare(`UPDATE x_posts SET status = 'dismissed'`).run();
-  assert.match(JSON.stringify(await tool('post', { text: 'reply 5', reply_to_url: 'https://x.com/someone/status/5' })), /drafted/);
+  for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+    const r = await tool('post', { text: `Reply ${id}.`, reply_to_url: `https://x.com/someone${id}/status/${id}` });
+    assert.equal(r.value.status, 'waiting_for_owner');
+    assert.equal(r.value.replies_waiting, id);
+    assert.equal(r.value.reply_queue, 10);
+  }
+  const thirteenth = await tool('post', { text: 'Reply 13.', reply_to_url: 'https://x.com/someone13/status/13' });
+  assert.match(thirteenth.error, /12 replies already wait for the owner/);
+  assert.equal(env.DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM x_posts WHERE reply_to IS NOT NULL`).get().n, 12);
+  const recent = await tool('recent_posts');
+  assert.equal(recent.value.replies_waiting, 12);
+  assert.equal(recent.value.reply_queue, 10);
+  // One he passed on (or that expired) makes room; a post that isn't a reply never counts.
+  env.DB.sqlite.prepare(`UPDATE x_posts SET status = 'dismissed' WHERE reply_to = '1'`).run();
+  assert.equal((await tool('post', { text: 'Reply 13.', reply_to_url: 'https://x.com/someone13/status/13' })).value.status, 'waiting_for_owner');
   assert.equal((await tool('post', { text: 'Look at this, @someone_random' })).value.status, 'waiting_for_owner');
+  assert.equal((await tool('recent_posts')).value.replies_waiting, 12);
 });
 
-test('a reply under a post that names @VectorBench goes out; one that names somebody like us waits', async (t) => {
+test('the day\'s held replies stop at BOT_DAILY_REPLIES, dismissed ones counted', async (t) => {
+  fakeX(t);
+  const { env, tool } = await bot({ BOT_DAILY_REPLIES: '3' });
+  for (const id of [1, 2, 3]) assert.equal((await tool('post', { text: `Reply ${id}.`, reply_to_url: `https://x.com/someone${id}/status/${id}` })).value.status, 'waiting_for_owner');
+  env.DB.sqlite.prepare(`UPDATE x_posts SET status = 'dismissed'`).run();
+  assert.match((await tool('post', { text: 'Reply 4.', reply_to_url: 'https://x.com/someone4/status/4' })).error, /Today's 3 replies for the owner to post are drafted/);
+});
+
+test('one held reply waits per account, whatever the handle\'s case, and 3 under one account a day', async (t) => {
+  fakeX(t);
+  const { env, tool } = await bot();
+  assert.equal((await tool('post', { text: 'First.', reply_to_url: 'https://x.com/simonw/status/1' })).value.status, 'waiting_for_owner');
+  assert.match((await tool('post', { text: 'Second.', reply_to_url: 'https://x.com/SimonW/status/2' })).error, /already waits for the owner: one waiting per account/);
+  assert.equal((await tool('post', { text: 'Another account.', reply_to_url: 'https://x.com/simon/status/3' })).value.status, 'waiting_for_owner');
+  // Once he has dealt with it, another may wait under the same account, up to 3 that day.
+  env.DB.sqlite.prepare(`UPDATE x_posts SET status = 'sent' WHERE reply_to = '1'`).run();
+  assert.equal((await tool('post', { text: 'Second.', reply_to_url: 'https://x.com/SimonW/status/2' })).value.status, 'waiting_for_owner');
+  env.DB.sqlite.prepare(`UPDATE x_posts SET status = 'dismissed' WHERE reply_to = '2'`).run();
+  assert.equal((await tool('post', { text: 'Third.', reply_to_url: 'https://x.com/simonw/status/4' })).value.status, 'waiting_for_owner');
+  env.DB.sqlite.prepare(`UPDATE x_posts SET status = 'dismissed' WHERE reply_to = '4'`).run();
+  assert.match((await tool('post', { text: 'Fourth.', reply_to_url: 'https://x.com/simonw/status/5' })).error, /3 replies under @simonw were drafted today/);
+  assert.equal(env.DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM x_posts`).get().n, 4);
+});
+
+test('X decides which replies go out: one under a post that addressed us is sent, apart from the posts; one it refuses waits', async (t) => {
+  const posted = fakeX(t, { summoned: ['55', '57', '58'] });
+  const { env, tool } = await bot({ BOT_DAILY_POSTS: '1', BOT_DAILY_ANSWERS: '2' });
+  assert.equal((await tool('post', { text: 'Our one post today.' })).value.status, 'sent');
+  const answer = await tool('post', { text: 'That one is Gemini 4 Neon.', reply_to_url: 'https://x.com/someone/status/55', image_urls: ['https://vectorbench.ai/og.png'] });
+  assert.equal(answer.error, null);
+  assert.equal(answer.value.status, 'sent');
+  assert.deepEqual(posted[1].reply, { in_reply_to_tweet_id: '55' });
+  assert.equal(posted[1].media, undefined, 'replies under other people go without pictures');
+  // Refused: it becomes the owner's, with X's reason, and gives back the slot it took.
+  const refused = await tool('post', { text: 'Nice one.', reply_to_url: 'https://x.com/other/status/56' });
+  assert.equal(refused.value.status, 'waiting_for_owner');
+  assert.match(refused.value.why, /refused.*not been mentioned/s);
+  const row = env.DB.sqlite.prepare(`SELECT status, error, draft_text, source_text FROM x_posts WHERE reply_to = '56'`).get();
+  assert.deepEqual({ ...row }, { status: 'draft', error: null, draft_text: 'Nice one.', source_text: "Grok Bot held this for you: a reply X refused (its author hasn't mentioned or quoted us)." });
+  assert.equal(posted.length, 2);
+  // The slot is back: the day's posts are used up, and one more reply X takes still goes out.
+  assert.equal((await tool('post', { text: 'Yes, at max reasoning.', reply_to_url: 'https://x.com/third/status/57' })).value.status, 'sent');
+  assert.equal(posted.length, 3);
+  // Past the day's replies X takes, a reply waits for the owner without being tried.
+  const late = await tool('post', { text: 'Thanks for running it.', reply_to_url: 'https://x.com/fourth/status/58' });
+  assert.equal(late.value.status, 'waiting_for_owner');
+  assert.equal(posted.length, 3);
+  // Replies X took don't use up the day's posts: on a fresh day with room for 1, our post goes out beside them.
+  env.DB.sqlite.prepare(`UPDATE meta SET value = '2000-01-01:0' WHERE key = 'bot_posts_day'`).run();
+  env.DB.sqlite.prepare(`DELETE FROM x_posts WHERE reply_to IS NULL`).run();
+  assert.equal((await tool('post', { text: 'A post of our own.' })).value.status, 'sent');
+  const day = new Date().toISOString().slice(0, 10);
+  assert.equal(env.DB.sqlite.prepare(`SELECT value FROM meta WHERE key = 'bot_answers_day'`).get().value, `${day}:2`);
+});
+
+test('posts carry no links unless BOT_DAILY_LINKS brings some back', async (t) => {
   const posted = fakeX(t);
-  const { tool } = await bot();
-  const said = { 55: 'hey @VectorBench which model drew this?', 56: 'ask @VectorBenchFans, or mail x@vectorbench.ai' };
-  const x = globalThis.fetch;
-  t.mock.method(globalThis, 'fetch', async (url, init) => {
-    if (!String(url).startsWith('https://publish.x.com/oembed')) return x(url, init);
-    const id = decodeURIComponent(String(url)).match(/status\/(\d+)/)[1];
-    return Response.json({ author_name: 'Some One', author_url: 'https://twitter.com/someone', html: `<blockquote><p>${said[id]}</p>&mdash; Some One <a href="#">Dec 2, 2026</a></blockquote>` });
-  });
-  const ours = await tool('post', { text: 'that one is Gemini 4 Neon', reply_to_url: 'https://x.com/someone/status/55' });
-  assert.equal(ours.error, null);
-  assert.equal(ours.value.status, 'sent');
-  assert.equal(posted.length, 1);
-  assert.equal((await tool('post', { text: 'nice one', reply_to_url: 'https://x.com/someone/status/56' })).value.status, 'waiting_for_owner');
-  assert.equal(posted.length, 1);
+  const { tool } = await bot({ BOT_DAILY_LINKS: undefined });
+  for (const text of ['GPT-6.3 Astra is out. https://openai.com/index/gpt-6-3-astra', 'New standings at vectorbench.ai', 'More at vectorbench.ai/leaderboard']) {
+    assert.match((await tool('post', { text })).error, /no links/, text);
+  }
+  assert.match((await tool('post', { text: 'See vectorbench.ai', reply_to_url: 'https://x.com/someone/status/55' })).error, /no links/);
+  assert.equal(posted.length, 0);
+  assert.equal((await tool('post', { text: 'GPT-6.3 Astra is out, per OpenAI\'s blog.' })).value.status, 'sent');
 });
 
 test('a reply to our own sent post continues the thread', async (t) => {
@@ -365,17 +438,17 @@ test('sponsors are named only inside their dates', () => {
   assert.deepEqual(activeSponsors(undefined, '2026-12-03'), []);
 });
 
-test('a held draft emails nobody; a held reply is dismissed after 3 hours, other drafts stay', async (t) => {
+test('a held draft emails nobody; a held reply is dismissed after 6 hours, other drafts stay', async (t) => {
   const posted = fakeX(t);
   const sent = [];
   const { env, tool } = await bot({ OWNER_EMAIL: 'owner@example.com', EMAIL: { send: async (message) => void sent.push(message) } });
   const r = await tool('post', { text: 'Its lighthouse, first answer kept.', reply_to_url: 'https://x.com/someone/status/55' });
-  assert.match(r.value.why, /within 3 hours/);
+  assert.match(r.value.why, /within 6 hours/);
   await tool('post', { text: 'Look at this, @someone_random' });
   assert.equal(sent.length, 0); // the owner manages held drafts on /dash only
 
   assert.equal(await expireReplies(env), 0);
-  env.DB.sqlite.prepare(`UPDATE x_posts SET created_at = ?`).run(new Date(Date.now() - 3.1 * 3_600_000).toISOString());
+  env.DB.sqlite.prepare(`UPDATE x_posts SET created_at = ?`).run(new Date(Date.now() - 6.1 * 3_600_000).toISOString());
   assert.equal(await expireReplies(env), 1);
   const rows = env.DB.sqlite.prepare(`SELECT status, reply_to, error FROM x_posts ORDER BY id`).all().map((row) => ({ ...row }));
   assert.deepEqual(rows.map((row) => row.status).sort(), ['dismissed', 'draft']);
@@ -391,6 +464,8 @@ test('a held reply keeps the post it answers and what was drafted; recent_posts 
     if (String(url).startsWith('https://publish.x.com/oembed')) {
       return Response.json({ author_name: 'Some One', author_url: 'https://twitter.com/someone', html: '<blockquote><p>which model draws the best pelican?</p>&mdash; Some One <a href="#">Dec 2, 2026</a></blockquote>' });
     }
+    // X refuses a reply under a post whose author hasn't addressed us.
+    if (String(url).endsWith('/2/tweets')) return Response.json({ status: 403, detail: 'Reply to this conversation is not allowed.' }, { status: 403 });
     return new Response('nope', { status: 404 });
   });
   const held = await tool('post', { text: 'the one that remembers the pedals', reply_to_url: 'https://x.com/someone/status/55' });
@@ -401,7 +476,7 @@ test('a held reply keeps the post it answers and what was drafted; recent_posts 
 
   // The owner rewords it and sends it; a second one he dismisses.
   env.DB.sqlite.prepare(`UPDATE x_posts SET text = 'whichever one remembers the pedals', status = 'sent', sent_at = ? WHERE id = ?`).run(new Date().toISOString(), row.id);
-  await tool('post', { text: 'great thread', reply_to_url: 'https://x.com/someone/status/56' });
+  await tool('post', { text: 'great thread', reply_to_url: 'https://x.com/someone_else/status/56' });
   env.DB.sqlite.prepare(`UPDATE x_posts SET status = 'dismissed' WHERE text = 'great thread'`).run();
   const { posts } = (await tool('recent_posts')).value;
   const edited = posts.find((p) => p.status === 'sent');
@@ -513,4 +588,54 @@ test('a failed or missing email binding never fails the draft', async (t) => {
   const { tool } = await bot({ OWNER_EMAIL: 'owner@example.com', EMAIL: { send: async () => { throw new Error('down'); } } });
   const r = await tool('post', { text: 'Thanks!', reply_to_url: 'https://x.com/someone/status/56' });
   assert.equal(r.value.status, 'waiting_for_owner');
+});
+
+test('drawings by prompt gives every model in the arena, with a video for the ones that move; a post can carry one', async (t) => {
+  const { env, tool } = await bot();
+  const at = new Date().toISOString();
+  const db = env.DB.sqlite;
+  db.prepare(`INSERT INTO prompts (id, text, created_at) VALUES ('kite', 'A kite', ?)`).run(at);
+  for (const [id, name, active] of [['helium', 'Gemini Helium', 1], ['astra', 'GPT-6.3 Astra', 1], ['gone', 'Old Model', 0]]) {
+    db.prepare(`INSERT INTO models (id, name, provider, active, created_at) VALUES (?, ?, 'Lab', ?, ?)`).run(id, name, active, at);
+    db.prepare(`INSERT INTO entries (id, prompt_id, model_id, svg, svg_hash, source, status, created_at) VALUES (?, 'kite', ?, '<svg/>', ?, 'house', 'live', ?)`).run(`e-${id}`, id, `hash-${id}`, at);
+  }
+  env.MEDIA.head = async (key) => (key.includes('hash-helium') ? { size: 3 } : null);
+
+  assert.match((await tool('drawings', {})).error, /model, a prompt or both/);
+  assert.match((await tool('drawings', { prompt: 'nope' })).error, /No prompt/);
+  const all = (await tool('drawings', { prompt: 'kite' })).value;
+  assert.deepEqual(all.drawings.map((d) => d.name), ['GPT-6.3 Astra', 'Gemini Helium']);
+  const [astra, helium] = all.drawings;
+  assert.equal(astra.video, undefined);
+  assert.match(helium.video, /^https:\/\/vectorbench\.ai\/api\/share\/[0-9a-z-]+\.mp4$/);
+  assert.equal(helium.card, helium.video.replace('/api/share/', '/api/share/card/').replace('.mp4', '.png'));
+  const own = (await tool('drawings', { model: 'helium', prompt: 'kite' })).value;
+  assert.equal(own.model, 'Gemini Helium');
+  assert.equal(own.drawings.length, 1);
+  assert.equal(own.drawings[0].model, undefined);
+  // The older schema: a prompt id given as the model.
+  assert.deepEqual((await tool('drawings', { model: 'kite' })).value.drawings.map((d) => d.name), ['GPT-6.3 Astra', 'Gemini Helium']);
+
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const address = String(url);
+    calls.push(address);
+    if (address.endsWith('.mp4')) return address === helium.video ? new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'video/mp4' } }) : new Response('no', { status: 404 });
+    if (address.includes('/initialize')) return Response.json({ data: { id: 'v1' } });
+    if (address.includes('/append')) return new Response(null, { status: 204 });
+    if (address.includes('/finalize')) return Response.json({ data: { id: 'v1' } });
+    if (address.endsWith('/2/tweets')) return Response.json({ data: { id: '900', media: JSON.parse(init.body).media } }, { status: 201 });
+    return new Response('nope', { status: 404 });
+  });
+  assert.match((await tool('post', { text: 'Both', video_url: helium.video, image_urls: [helium.card] })).error, /not both/);
+  assert.match((await tool('post', { text: 'Elsewhere', video_url: 'https://example.com/a.mp4' })).error, /own video/);
+  assert.match((await tool('post', { text: 'Still', video_url: helium.video.replace(/[0-9a-z-]+\.mp4$/, 'abcdef1.mp4') })).error, /no video/);
+  assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM x_posts`).get().n, 0);
+  assert.match((await tool('post', { text: 'Mixed', image_urls: [helium.video, helium.card] })).error, /goes alone|not both/);
+  const sent = await tool('post', { text: 'Gemini Helium drew a kite that flies. @GoogleDeepMind', video_url: helium.video });
+  assert.equal(sent.value.status, 'sent');
+  // The older schema: the video as the only item of image_urls.
+  assert.equal((await tool('post', { text: 'Gemini Helium drew a kite again.', image_urls: [helium.video] })).value.status, 'sent');
+  assert.deepEqual(db.prepare(`SELECT type FROM x_media`).all().map((r) => r.type), ['video/mp4', 'video/mp4']);
+  assert.ok(calls.some((c) => c.includes('/2/media/upload/initialize')));
 });

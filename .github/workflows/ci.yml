@@ -2,11 +2,25 @@
 # Deploying is still done by hand with `npm run deploy` (RUNBOOK.md).
 name: CI
 
+# Commits that change only notes nothing builds or tests (outreach/, the launch plan, the runbook, agent files) skip
+# it: about one push in five in 2026-12, on a private repo whose Actions minutes come out of the account's plan.
 on:
   push:
     # master here; main in the public copy.
     branches: [master, main]
+    paths-ignore:
+      - 'outreach/**'
+      - '.claude/**'
+      - 'LAUNCH_PLAN.md'
+      - 'RUNBOOK.md'
+      - 'CLAUDE.md'
   pull_request:
+    paths-ignore:
+      - 'outreach/**'
+      - '.claude/**'
+      - 'LAUNCH_PLAN.md'
+      - 'RUNBOOK.md'
+      - 'CLAUDE.md'
 
 permissions:
   contents: read

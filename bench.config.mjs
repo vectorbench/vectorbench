@@ -214,6 +214,14 @@ export const models = [
   // Codex (effort max). Its first drawing was asked on the API, on his word;
   // the rest are drawn through Codex on the ChatGPT plan.
   { id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', provider: 'OpenAI', via: 'openai', model: 'gpt-6.3-astra', effort: 'max' },
+  // Added by the owner on 20 December 2026, two days after its release: 55 at
+  // xhigh on the Artificial Analysis Intelligence Index v5.1 (18 Dec), level
+  // with Claude Opus 5.5. Its API takes `thinking_level` max, which thought
+  // about as long as xhigh in our tests. Its 21 harness-v4 drawings were asked
+  // on the owner's word through a paid reseller of the makers' APIs (its
+  // route is in harness/adapters, Chat Completions): the one exception to
+  // drawing on plans only. A new prompt draws it only on his word.
+  { id: 'gemini-helium', name: 'Gemini Helium', provider: 'Google', via: 'gemini', model: 'gemini-helium', effort: 'max', maxOutputTokens: 65536 },
 
   // Added by name, outside the margin.
   { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', provider: 'Anthropic', via: 'anthropic', model: 'claude-sonnet-5-5', effort: 'xhigh' }, // 54.5

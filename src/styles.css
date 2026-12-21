@@ -1,5 +1,19 @@
 @import '@fontsource-variable/archivo/wdth.css';
 
+/* What the text is set in until Archivo has loaded: a common sans with
+   Archivo's own heights (its ascent, descent and line gap, the same on every
+   system), so lines keep their height and the text doesn't move up or down
+   when Archivo replaces it. Only for the characters Archivo's Latin file has
+   (its unicode-range): anything else is set as it always was. */
+@font-face {
+  font-family: 'Archivo Fallback';
+  src: local('Arial'), local('ArialMT'), local('Helvetica Neue'), local('HelveticaNeue'), local('Helvetica'), local('Roboto'), local('Roboto-Regular'), local('Liberation Sans'), local('LiberationSans'), local('Noto Sans'), local('NotoSans-Regular'), local('DejaVu Sans');
+  ascent-override: 87.8%;
+  descent-override: 21%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   --void: #000000;
   --ink: #eef2fa;
@@ -49,7 +63,7 @@ body {
   grid-template-rows: auto 1fr auto;
   background: var(--void);
   color: var(--ink);
-  font-family: 'Archivo Variable', Archivo, ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Archivo Variable', Archivo, 'Archivo Fallback', ui-sans-serif, system-ui, sans-serif;
   font-size: 1.125rem;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -432,6 +446,13 @@ body {
    With it, they wait out of sight until src/leaderboard.js has live numbers. */
 .js [data-prerendered] {
   display: none;
+}
+
+/* Meanwhile the leaderboard keeps a screen's height, so the footer waits
+   below the fold instead of being pushed down when they arrive. */
+.js .board:has(#standings[data-prerendered]) {
+  min-height: 100vh;
+  min-height: 100svh;
 }
 
 .visually-hidden {
@@ -1350,7 +1371,10 @@ a.credit-who:hover {
     --plate: 100%;
   }
 
+  /* Nearly every prompt takes two lines here, so two are kept for it from
+     the start: the drawings don't drop when the first one comes in. */
   .brief-prompt {
+    min-height: 2.1em;
     font-size: clamp(1.5rem, 1rem + 2.6vw, 2rem);
   }
 
@@ -2859,14 +2883,28 @@ input:checked + .mark-box::after {
   letter-spacing: -0.03em;
 }
 
-/* With the standings below, the pitch still gets the whole first screen. */
+/* With the standings below, the pitch still gets the whole first screen.
+   src/leaderboard.js sets .has-wall when it shows them; where the Worker
+   wrote them into the page, :has() lays the page out that way from the first
+   paint, so the pitch doesn't drop into place once the script runs. (Separate
+   rules: a browser without :has() would drop a list that held it.) */
 .has-wall .home {
   align-content: end;
   min-height: calc(100vh - 7.25rem);
   min-height: calc(100svh - 7.25rem);
 }
 
+body:has(> .favorites:not([hidden])) .home {
+  align-content: end;
+  min-height: calc(100vh - 7.25rem);
+  min-height: calc(100svh - 7.25rem);
+}
+
 .has-wall .site-foot {
+  background: #000;
+}
+
+body:has(> .favorites:not([hidden])) .site-foot {
   background: #000;
 }
 
@@ -3126,6 +3164,17 @@ input:checked + .mark-box::after {
 
 .home .message h1 {
   font-size: clamp(2.75rem, 1.1rem + 5.6vw, 6.25rem);
+}
+
+/* At these widths Archivo sets the heading ("Which SVG would you pick?",
+   site.config.mjs) in three lines, and the fonts that stand in until it has
+   loaded in two. The third line is kept for it from the start, so the pitch
+   doesn't jump when the font arrives. Measured 15 Dec 2026, up to 3840 px:
+   check the widths if the heading changes. */
+@media (max-width: 391px), (min-width: 1308px) {
+  .home .message h1 {
+    min-height: calc(3 * 0.96em);
+  }
 }
 
 .home .lede {

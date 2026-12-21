@@ -39,6 +39,7 @@ import { BASE, BOOTSTRAP_ROUNDS, INIT_RATING, MIN_VOTES_TO_RANK as PROVISIONAL_V
 import { drawPair, motionLed, pairKey } from './deal.js';
 import { verifyAttestation } from './attest.js';
 import { SetupError, effortLabel, hashPartnerKey, newPartnerKey, partnerNotice, readPartnerKey, readRun, readSet, readSigned } from './partner.js';
+import { OG_PATH, ogPicture } from './og.js';
 import { seoResponse } from './seo.js';
 import { MAX_SVG_BYTES, SvgError, cleanSvg } from './svg.js';
 import { PostError, fetchPost } from './xpost.js';
@@ -185,7 +186,7 @@ async function respond(request, env, ctx) {
       return page?.status === 200 ? page : Response.redirect(`${url.origin}/arena`, 302);
     }
     const written = await seoResponse(request, url, env, ctx, { standings: leaderboard }).catch((error) => (console.error(error), null));
-    return written ?? env.ASSETS.fetch(request);
+    return written ?? permanent(request, url, await env.ASSETS.fetch(request));
   }
   try {
     return await route(request, url, env, ctx);
@@ -194,6 +195,23 @@ async function respond(request, env, ctx) {
     console.error(error);
     return json({ error: 'Something broke on our side. Try again in a moment.' }, 500);
   }
+}
+
+/**
+ * The asset server sends /leaderboard/, /leaderboard.html and /index.html to
+ * the page's one address with a 307, which tells search engines the move is
+ * temporary. Those addresses run the Worker first (wrangler.jsonc), and the
+ * move is made permanent here, in one hop, to an absolute address.
+ */
+function permanent(request, url, response) {
+  if (![307, 308].includes(response.status) || !['GET', 'HEAD'].includes(request.method)) return response;
+  const location = response.headers.get('Location');
+  if (!location) return response;
+  const to = new URL(location, url);
+  if (to.origin !== url.origin) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Location', to.href);
+  return new Response(null, { status: 301, headers });
 }
 
 async function route(request, url, env, ctx) {
@@ -250,6 +268,14 @@ async function route(request, url, env, ctx) {
 
   const picture = pathname.match(/^\/api\/share\/(card\/)?([0-9a-z-]{6,80})\.png$/);
   if (method === 'GET' && picture) return cached(request, ctx, () => getSharePicture(env, ctx, picture[2], Boolean(picture[1])));
+
+  // The leaderboard's and a model's link-preview picture (worker/og.js): its rank and rating, drawn live.
+  const preview = pathname.match(OG_PATH);
+  if (method === 'GET' && preview) {
+    const drawn = await ogPicture(url, env, ctx, { standings: leaderboard, id: preview[1] ?? null });
+    if (!drawn) throw new HttpError(404, 'No such picture.');
+    return drawn;
+  }
 
   const video = pathname.match(/^\/api\/share\/([0-9a-z-]{6,80})\.mp4$/);
   // A byte range (Discord asks for one) is answered from the bucket, never kept in the cache.
@@ -789,13 +815,13 @@ async function postWarm(request, env, ctx) {
 }
 
 async function getSharePage(url, env, ctx, token) {
-  const row = await sharedEntry(env, token, 'm.name, p.text, e.svg, e.svg_hash, e.animated, e.credit_platform, e.credit_handle, e.credit_user_id, e.credit_also');
+  const row = await sharedEntry(env, token, 'm.name, m.prerelease, p.text, e.svg, e.svg_hash, e.animated, e.credit_platform, e.credit_handle, e.credit_user_id, e.credit_also');
   if (!row) return null;
   // A drawing that moves also carries its video, once one has been made (scripts/share-videos.mjs).
   const hasVideo = row.animated && Boolean(await env.MEDIA?.head(shareVideoKey(row.svg_hash)).catch(() => null));
   // The preview's picture is asked for right after this page; start drawing it now.
   if (env.MEDIA) ctx.waitUntil(sharePicture(env, ctx, row, false).catch((error) => console.error('share picture:', error)));
-  const page = sharePage({ origin: url.origin, token, model: row.name, prompt: row.text, credit: credit(row), size: pictureSize(row.svg), video: hasVideo ? videoSize(row.svg) : null });
+  const page = sharePage({ origin: url.origin, token, model: row.name, prompt: row.text, credit: credit(row), size: pictureSize(row.svg), video: hasVideo ? videoSize(row.svg) : null, prerelease: Boolean(row.prerelease) });
   return new Response(page, {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
@@ -1273,7 +1299,9 @@ async function boardGate(env) {
   return { open, votes, goal: OPENS_AT_VOTES, perModel: OPENS_AT_VOTES_PER_MODEL, fewest: least, models: Number(fewest?.models ?? 0) };
 }
 
-const getLeaderboard = async (env) => json(await leaderboard(env));
+// The standings are open data (robots.txt and /llms.txt point to them), so
+// any page may read them: the Hugging Face Space shows them from there.
+const getLeaderboard = async (env) => json(await leaderboard(env), 200, { 'Access-Control-Allow-Origin': '*' });
 
 /** What /api/leaderboard answers with; also what worker/seo.js writes into the pages. */
 async function leaderboard(env) {
@@ -1866,7 +1894,7 @@ async function getPost(url) {
 
 const PAGE_VIEW_ROWS_PER_DAY = 2000;
 const PAGE_VIEW_DAYS = 400;
-const COUNTED_PATHS = new Set(['/', '/arena', '/leaderboard', '/method', '/independence', '/sponsors', '/faq', '/sources', '/privacy', '/terms', '/preview', '/partners', '/partners/submit']);
+const COUNTED_PATHS = new Set(['/', '/arena', '/leaderboard', '/method', '/independence', '/sponsors', '/labs', '/faq', '/sources', '/privacy', '/terms', '/preview', '/partners', '/partners/submit']);
 
 async function postHit(request, url, env) {
   const data = await body(request);

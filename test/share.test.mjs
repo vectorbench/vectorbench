@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openLocalD1 } from '../scripts/local-d1.mjs';
 import { warm } from '../workers/warm/src/index.js';
-import { cardLayout, frameSvg, newShareCode, pictureLayout, pictureSize, readShareToken, shareToken, sizedSvg, submittedBy } from '../worker/share.js';
+import { cardLayout, frameSvg, newShareCode, paintsWithCssVariables, pictureLayout, pictureSize, readShareToken, shareToken, sizedSvg, submittedBy } from '../worker/share.js';
 
 const SITE = 'https://vectorbench.ai';
 const svg = (label) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><title>${label}</title><rect width="20" height="10"/></svg>`;
@@ -77,6 +77,13 @@ test('a share code is ten digits', () => {
   assert.equal(codes.size, 200);
 });
 
+test('a drawing painted with CSS variables goes to Chrome; one that only animates with them stays with resvg', () => {
+  assert.equal(paintsWithCssVariables('<g fill="var(--c)"><path d="M0 0h9"/></g>'), true);
+  assert.equal(paintsWithCssVariables('<style>.a{stroke: var(--b)}</style>'), true);
+  assert.equal(paintsWithCssVariables('<style>@keyframes r{from{transform:rotate(var(--a))}}</style>'), false);
+  assert.equal(paintsWithCssVariables(svg('plain')), false);
+});
+
 test('the picture is the drawing’s own shape, with nothing beside it', () => {
   assert.deepEqual(pictureSize(svg('wide')), { width: 800, height: 400 });
   assert.deepEqual(pictureSize('<svg width="50" height="100"><rect/></svg>'), { width: 400, height: 800 });
@@ -116,13 +123,19 @@ test('a vote answers with a share link for each drawing; its page has the previe
   assert.equal(credited.status, 200);
   assert.match(credited.headers.get('Content-Type'), /^text\/html/);
   assert.match(credited.text, /<meta property="og:title" content="alpha &lt;5&gt;">/);
-  assert.match(credited.text, /<meta property="og:description" content="Submitted by @someone on X">/);
+  assert.match(credited.text, /<meta property="og:description" content="“A fox &amp; a &quot;hen&quot;” · Submitted by @someone on X">/);
   assert.ok(credited.text.includes(`<meta property="og:image" content="${SITE}/api/share/${of('alpha').slice(3)}.png">`));
   assert.ok(credited.text.includes(`<meta name="twitter:image" content="${SITE}/api/share/card/${of('alpha').slice(3)}.png">`));
   assert.match(credited.text, /<meta property="og:image:width" content="800">\n<meta property="og:image:height" content="400">/);
   assert.match(credited.text, /<meta name="twitter:card" content="summary_large_image">/);
   assert.match(credited.text, /location\.replace\('\/arena'\)/);
   assert.match(credited.text, /noindex/);
+
+  // A stealth model's code name is marked as one.
+  site.DB.sqlite.prepare(`UPDATE models SET prerelease = 1 WHERE id = 'alpha'`).run();
+  const stealth = await site.call(of('alpha') + '/');
+  assert.match(stealth.text, /<meta property="og:title" content="alpha &lt;5&gt; · Stealth test model">/);
+  assert.match(stealth.text, /<meta name="twitter:title" content="alpha &lt;5&gt; · Stealth test model">/);
 
   const uncredited = await site.call(of('bravo'));
   assert.doesNotMatch(uncredited.text, /Submitted by/);

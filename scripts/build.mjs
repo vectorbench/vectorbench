@@ -106,6 +106,7 @@ function structured(page) {
         '@type': 'WebSite',
         '@id': absolute('/#website'),
         name: site.name,
+        ...(site.alternateNames?.length ? { alternateName: site.alternateNames } : {}),
         url: absolute('/'),
         description: front.launched?.description ?? front.description,
         inLanguage: 'en',
@@ -116,11 +117,14 @@ function structured(page) {
         '@type': 'Organization',
         '@id': organization,
         name: site.name,
+        ...(site.alternateNames?.length ? { alternateName: site.alternateNames } : {}),
         description: 'VectorBench rates AI models by how often people prefer the SVGs they generate, in blind head-to-head votes.',
         url: absolute('/'),
         logo: absolute('/icon-512.png'),
         email: site.contact.replace('mailto:', ''),
-        ...(site.social ? { sameAs: Object.values(site.social) } : {}),
+        // Our own pages elsewhere: the X account, the code and the SVGs. They
+        // tie the name to this site rather than to the projects that share it.
+        sameAs: [...Object.values(site.social ?? {}), site.open?.code, site.open?.drawings].filter(Boolean),
       },
     );
   } else {
@@ -156,6 +160,8 @@ function head(page) {
     `<title>${escape(page.title)}</title>`,
     `<meta name="description" content="${escape(page.description)}">`,
     page.noindex ? `<meta name="robots" content="noindex">` : `<link rel="canonical" href="${url}">`,
+    // Lets Google show the share picture large in results and Discover.
+    page.noindex ? '' : `<meta name="robots" content="max-image-preview:large">`,
     `<meta name="theme-color" content="${site.themeColor}">`,
     `<meta name="color-scheme" content="dark">`,
     `<script>${BOOT}</script>`,
@@ -164,6 +170,8 @@ function head(page) {
 
     `<link rel="icon" href="/favicon-48.png" type="image/png" sizes="48x48">`,
     `<link rel="icon" href="/favicon.ico" sizes="any">`,
+    // The avatar again, drawn as a vector, so the tab icon is sharp at any size.
+    `<link rel="icon" href="/favicon.svg" type="image/svg+xml">`,
     `<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
     `<link rel="manifest" href="/site.webmanifest">`,
 
@@ -355,15 +363,29 @@ await write(
 // Signals line says so in Cloudflare's terms: fine to index, fine to quote in
 // an answer, fine to train on (the owner, 2026-11-16: so future models know the
 // site). The API is for the pages, not for crawlers (a fetched matchup is
-// a dealt one), apart from the public standings.
+// a dealt one), apart from the public standings and the link-preview cards
+// (worker/og.js), which X's and LinkedIn's crawlers fetch only if allowed.
+//
+// X's crawler alone may also fetch /api/share/: the picture on a shared
+// link (/s/<code>, worker/share.js) lives there, and Twitterbot obeys
+// robots.txt, so without this X shows shared links bare. Everyone else stays
+// out, so the drawings, which name their model, never reach Google Images
+// (the owner, 2026-12-16). A crawler follows only the group that names it,
+// so Twitterbot's repeats the general rules.
+const general = [`Allow: /`, `Allow: /api/leaderboard`, `Allow: /api/og/`];
 await write(
   'robots.txt',
   [
     `# ${site.name} welcomes search engines and AI assistants.`,
     `User-agent: *`,
     `Content-Signal: search=yes, ai-input=yes, ai-train=yes`,
-    `Allow: /`,
-    `Allow: /api/leaderboard`,
+    ...general,
+    `Disallow: /api/`,
+    ``,
+    `# X fetches the picture on a shared link; nobody else may.`,
+    `User-agent: Twitterbot`,
+    ...general,
+    `Allow: /api/share/`,
     `Disallow: /api/`,
     ``,
     `Sitemap: ${absolute('/sitemap.xml')}`,
@@ -399,14 +421,20 @@ await write(
   `Contact: ${site.contact}\nExpires: ${expires}T00:00:00.000Z\nPreferred-Languages: en\nCanonical: ${absolute('/.well-known/security.txt')}\n`,
 );
 
+const front = site.pages.find((p) => p.route === '/');
 await write(
   'site.webmanifest',
   JSON.stringify(
     {
+      id: '/',
       name: site.name,
       short_name: site.name,
+      description: front.launched?.description ?? front.description,
+      lang: 'en',
       start_url: '/',
+      scope: '/',
       display: 'standalone',
+      categories: ['education', 'entertainment', 'utilities'],
       background_color: site.themeColor,
       theme_color: site.themeColor,
       icons: [

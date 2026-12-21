@@ -90,24 +90,28 @@ export async function sharePageCsp() {
  * The page a shared link opens. Link previews read its tags; a browser runs
  * its one line of script and lands in the arena.
  */
-export function sharePage({ origin, token, model, prompt, credit, size, video = null }) {
+export function sharePage({ origin, token, model, prompt, credit, size, video = null, prerelease = false }) {
   const address = `${origin}/s/${token}`;
   const image = `${origin}/api/share/${token}.png`;
   const movie = `${origin}/api/share/${token}.mp4`;
   const card = `${origin}/api/share/card/${token}.png`;
-  const description = submittedBy(credit) ?? `“${prompt}”, generated as an SVG. Vote on SVGs like it in the ${site.name} Battle Room.`;
+  // The prompt always leads, so a preview says what was drawn; the credit follows it.
+  const by = submittedBy(credit);
+  const description = by ? `“${prompt}” · ${by}` : `“${prompt}”, generated as an SVG. Vote on SVGs like it in the ${site.name} Battle Room.`;
+  // A stealth model's code name says what it is, as it does in the arena (src/tip.js).
+  const title = prerelease ? `${model} · Stealth test model` : model;
   const e = escapeHtml;
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${e(model)} · ${e(site.name)}</title>
+<title>${e(title)} · ${e(site.name)}</title>
 <meta name="description" content="${e(description)}">
 <meta name="robots" content="noindex">
 <meta property="og:type" content="${video ? 'video.other' : 'website'}">
 <meta property="og:site_name" content="${e(site.name)}">
-<meta property="og:title" content="${e(model)}">
+<meta property="og:title" content="${e(title)}">
 <meta property="og:description" content="${e(description)}">
 <meta property="og:url" content="${e(address)}">
 <meta property="og:image" content="${e(image)}">
@@ -121,7 +125,7 @@ ${video ? `<meta property="og:video" content="${e(movie)}">
 <meta property="og:video:width" content="${video.width}">
 <meta property="og:video:height" content="${video.height}">
 ` : ''}<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${e(model)}">
+<meta name="twitter:title" content="${e(title)}">
 <meta name="twitter:description" content="${e(description)}">
 <meta name="twitter:image" content="${e(card)}">
 <meta name="theme-color" content="${VOID}">
@@ -238,19 +242,44 @@ function base64(bytes) {
 export async function sharePng(svg, layout, browser = null) {
   const sized = sizedSvg(svg, layout.w, layout.h);
   let drawing;
-  try {
-    drawing = await toPng(sized);
-  } catch (error) {
-    if (!browser) throw error;
-    console.error(`share picture: resvg couldn't draw it (${error.message}); drawing it with Chrome`);
-    drawing = await chromePng(browser, sized, layout.w, layout.h);
+  if (browser && paintsWithCssVariables(svg)) {
+    drawing = await chromePng(browser, sized, layout.w, layout.h).catch((error) => {
+      console.error(`share picture: Chrome couldn't draw it (${error.message}); drawing it with resvg`);
+      return null;
+    });
+  }
+  if (!drawing) {
+    try {
+      drawing = await toPng(sized);
+    } catch (error) {
+      if (!browser) throw error;
+      console.error(`share picture: resvg couldn't draw it (${error.message}); drawing it with Chrome`);
+      drawing = await chromePng(browser, sized, layout.w, layout.h);
+    }
   }
   return toPng(frameSvg(layout, `data:image/png;base64,${base64(drawing)}`));
 }
 
+/**
+ * Whether a fill, stroke or colour comes from a CSS custom property
+ * (fill="var(--c)"). resvg draws those black without an error, so Chrome
+ * draws them instead. A var() used only in an animation is left to resvg,
+ * which draws the still frame well.
+ */
+export function paintsWithCssVariables(svg) {
+  return /(?:fill|stroke|stop-color|flood-color|color)\s*(?:=\s*["']|:)\s*var\(--/i.test(svg);
+}
+
 // The renderer is a few megabytes of WebAssembly and a font: loaded on the
-// first picture asked for, not with every request (and never under the tests).
+// first picture asked for, not with every request. Under `node --test`
+// nothing bundles those imports, so a test that draws hands them in
+// (provideRenderer).
 let renderer;
+
+/** The renderer, ready-made: resvg's module (createResvg, initialized) and the DejaVu Sans bytes. */
+export function provideRenderer({ Resvg, font }) {
+  renderer = Promise.resolve({ Resvg, font });
+}
 
 async function loadRenderer() {
   const [wasm, font] = await Promise.all([import('@resvg/resvg-wasm/index_bg.wasm'), import('./fonts/DejaVuSans.ttf')]);
@@ -261,14 +290,15 @@ async function loadRenderer() {
 }
 
 /**
- * An SVG as PNG bytes. resvg 2.6.2 panics on some drawings (a layer, such as
- * an element with its own opacity, lying wholly more than twice the canvas's
- * size outside it), and a panic leaves the instance unusable: freeing that
- * drawing then fails as "recursive use of an object", and after a few the
- * leaked memory fails everything. So after any failure the instance is
- * dropped and the next picture gets a fresh one.
+ * An SVG as PNG bytes, its text set in DejaVu Sans unless `fonts` (more TTF
+ * bytes, worker/og.js) has the family it names. resvg 2.6.2 panics on some
+ * drawings (a layer, such as an element with its own opacity, lying wholly
+ * more than twice the canvas's size outside it), and a panic leaves the
+ * instance unusable: freeing that drawing then fails as "recursive use of an
+ * object", and after a few the leaked memory fails everything. So after any
+ * failure the instance is dropped and the next picture gets a fresh one.
  */
-async function toPng(svg) {
+export async function toPng(svg, fonts = []) {
   renderer ??= loadRenderer().catch((error) => {
     renderer = undefined;
     throw error;
@@ -277,7 +307,7 @@ async function toPng(svg) {
   let png;
   try {
     const resvg = new Resvg(svg, {
-      font: { fontBuffers: [font], defaultFontFamily: 'DejaVu Sans', sansSerifFamily: 'DejaVu Sans', serifFamily: 'DejaVu Sans', monospaceFamily: 'DejaVu Sans' },
+      font: { fontBuffers: [...fonts, font], defaultFontFamily: 'DejaVu Sans', sansSerifFamily: 'DejaVu Sans', serifFamily: 'DejaVu Sans', monospaceFamily: 'DejaVu Sans' },
     });
     const image = resvg.render();
     png = image.asPng();

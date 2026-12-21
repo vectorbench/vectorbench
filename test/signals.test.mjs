@@ -205,7 +205,7 @@ test('where sightings are held, a post naming an unannounced model waits for the
 });
 
 test('a summary that links the lab’s own page goes out, even when it names an unannounced model', async (t) => {
-  const { env, tool, posted } = await bot(t, { BOT_HOLD_SIGHTINGS: '1' });
+  const { env, tool, posted } = await bot(t, { BOT_HOLD_SIGHTINGS: '1', BOT_DAILY_LINKS: '5' });
   const h = helpers();
   await recordSignals(env, h, 'models', [sighting(['gpt-6.3-sol'])]);
   await recordSignals(env, h, 'news', [{ kind: 'announcement', lab: 'OpenAI', subject: 'Batch pricing for GPT-6.3 Sol', ref: 'openai-docs:batch', url: 'https://www.openai.com/docs/changelog/#2026-12-10' }]);

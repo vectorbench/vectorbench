@@ -12,6 +12,7 @@ dist/
 # Trial runs with tools (scripts/harness.mjs): every image a model looked at
 # and logs that run to megabytes. Kept on the machine that ran them.
 harness/probe/
+harness/probe-*/
 harness/trial*/
 harness/redraw/
 drawings/claims/

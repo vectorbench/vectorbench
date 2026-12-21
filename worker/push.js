@@ -2,7 +2,7 @@
 //
 // X's API on our plan refuses replies under posts that don't name us, so the
 // reply drafts Grok Bot holds go out only when the owner posts them by hand.
-// They are worth something for about 3 hours, so each one is pushed to the
+// They are worth something for about 6 hours, so each one is pushed to the
 // devices the owner turned on in /dash ("Notify this device"); tapping it
 // opens X's composer with the reply filled in (the one-tap link, /x/post/…).
 //

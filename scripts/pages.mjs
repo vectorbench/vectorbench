@@ -2,7 +2,7 @@
 // drawings, standings and form options from the API.
 
 import { BOOTSTRAP_ROUNDS, MIN_VOTES_TO_RANK, SCALE } from '../worker/rating.js';
-import { faq, partnerPrompt, partnerRules } from './content.mjs';
+import { codenameTerms, faq, partnerPrompt, partnerRules } from './content.mjs';
 import { activeSponsors, foundingLeft, paidSponsors } from './sponsors.mjs';
 import { criteria, firstInstruction, instruction, prompts, secondInstruction } from '../bench.config.mjs';
 import { firstRequest as firstToolsRequest, limits as toolLimits, request as toolsRequest, secondRequest as secondToolsRequest } from '../harness/request.mjs';
@@ -17,12 +17,15 @@ const key = (label) => `<kbd>${label}</kbd>`;
 // The verdict tag on a plate says how you judged it, once you have.
 const verdict = (text = '') => `<p class="verdict"${text ? '' : ' hidden'}><span class="verdict-mark" aria-hidden="true"></span><span class="verdict-text">${text}</span></p>`;
 
+// A blank picture stands in until src/arena.js deals a pair: an <img> needs a src.
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
 const plate = (side, letter) => `
         <figure class="plate" data-side="${side}">
           <button class="plate-view" type="button" data-enlarge="${side}" aria-label="Enlarge SVG ${letter}">
-            <img alt="SVG ${letter}" width="400" height="400" decoding="async">
+            <img src="${BLANK}" alt="SVG ${letter}" width="400" height="400" decoding="async">
           </button>
-          <pre class="request plate-code" tabindex="0" aria-label="SVG code of SVG ${letter}" hidden></pre>
+          <pre class="request plate-code" role="region" tabindex="0" aria-label="SVG code of SVG ${letter}" hidden></pre>
           ${verdict()}
         </figure>`;
 
@@ -156,10 +159,10 @@ ${judge()}
       <dialog class="loupe" id="loupe" aria-label="Enlarged SVG">
         <div class="loupe-bar">
           <p class="loupe-name" id="loupe-name"></p>
-          <button class="quiet-button" type="button" id="loupe-flip"></button>
+          <button class="quiet-button" type="button" id="loupe-flip">Show B</button>
           <button class="quiet-button" type="button" id="loupe-close">Close ${key('Esc')}</button>
         </div>
-        <img id="loupe-image" alt="" width="400" height="400">
+        <img id="loupe-image" src="${BLANK}" alt="" width="400" height="400">
       </dialog>
     </main>`,
 
@@ -177,7 +180,7 @@ ${judge()}
 
       <figure class="leads" id="leads" hidden>
         <figcaption class="leads-head">
-          <h2 class="leads-title" id="leads-title"></h2>
+          <h2 class="leads-title" id="leads-title">Who leads</h2>
           <p class="leads-sub" id="leads-sub"></p>
         </figcaption>
         <div class="leads-scale" aria-hidden="true"><span class="leads-axis" id="leads-axis"></span></div>
@@ -266,7 +269,7 @@ ${standingsTable()}
         <p class="apply-who" id="partner-who" hidden><span id="partner-me"></span> <button class="quiet-button" type="button" id="partner-signout">Sign out</button></p>
 
         <section class="submitted apply-status" id="partner-status" tabindex="-1" aria-live="polite" aria-labelledby="partner-status-title" hidden>
-          <h3 id="partner-status-title"></h3>
+          <h3 id="partner-status-title">Sending is off</h3>
           <p id="partner-status-text"></p>
           <div class="actions">
             <a class="home-link" id="partner-contact" href="${site.contact}" hidden>Email us</a>
@@ -327,7 +330,7 @@ ${standingsTable()}
         <h2 id="rules">The rules</h2>
         <ol class="partners-rules">${partnerRules.map((rule) => `\n          <li>${html(rule)}</li>`).join('')}
         </ol>
-        <p>The instructions above already tell your agent all of this. Your SVGs go live once we’ve looked through them; you don’t have to send all ${prompts.length} first. A model that isn’t out yet is welcome if you have early access: it goes up as a stealth model, under a code name we give it, with no maker named.</p>
+        <p>The instructions above already tell your agent all of this. Your SVGs go live once we’ve looked through them; you don’t have to send all ${prompts.length} first. A model that isn’t out yet is welcome if you have early access: it goes up as a stealth model, under a code name we give it, with no maker named. If it’s your lab’s own model, <a href="/labs">the page for labs</a> has the terms.</p>
       </section>
 
       <section class="partners-part" aria-labelledby="credit">
@@ -391,14 +394,14 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
 
       <h2 id="runs">Our own runs</h2>
       <p>Every model gets the same request, word for word, at the highest reasoning setting it can finish an SVG at, and what it hands in is kept. No choosing the best of several, no edits. A run that breaks off before it hands anything in, because the service failed or a usage limit ran out, isn’t an answer: it’s started again, up to three times, and after that the prompt is left without an SVG for that model. An SVG goes live as soon as it’s done and checked, so a model doesn’t wait for its whole set.</p>
-      <p>Since 19 November 2026 we run only on subscriptions, not through paid APIs. Claude models are asked through Claude Code on a Claude subscription, working through the same sandbox tool as every other model; Claude Code still adds a short note of its own, about 560 tokens with the working folder, system and date. OpenAI’s models are asked the same way through Codex on a ChatGPT subscription: our request is the only input, with no system prompt of Codex’s own, and the model has only our tool, in the same sandbox, with the same budget; ChatGPT’s own output cap applies instead of ours. Other makers’ models get new SVGs only from <a href="#partners">partners</a>, or from a lab that gives us credits for its API. Their SVGs already on the site were asked before then, through the makers’ APIs or through OpenRouter pinned to the maker’s own servers. Every request and answer is logged with the provider’s response ID and the route it took.</p>
+      <p>Since 19 November 2026 we run only on subscriptions, not through paid APIs. Claude models are asked through Claude Code on a Claude subscription, working through the same sandbox tool as every other model; Claude Code still adds a short note of its own, about 560 tokens with the working folder, system and date. OpenAI’s models are asked the same way through Codex on a ChatGPT subscription: our request is the only input, with no system prompt of Codex’s own, and the model has only our tool, in the same sandbox, with the same budget; ChatGPT’s own output cap applies instead of ours. Other makers’ models get new SVGs only from <a href="#partners">partners</a>, or from a lab that gives us credits for its API. One exception, by our choice: Gemini Helium’s SVGs were asked on 19 December 2026 through a paid reseller of the makers’ APIs, with its Chat Completions interface. The reseller adds about 33 tokens of its own to each request, which we can’t see, and its replies name the model we asked for, so its logs can’t show which model answered the way a maker’s response IDs do. Their SVGs already on the site were asked before then, through the makers’ APIs or through OpenRouter pinned to the maker’s own servers. Every request and answer is logged with the provider’s response ID and the route it took.</p>
       <h3 id="lineup">Which models are run</h3>
       <p>The lineup starts from the frontier: every public model whose score at its highest setting is within 10 points of the leader on the Artificial Analysis Intelligence Index, rechecked monthly. We also add some models outside that margin by choice, as we did with Claude Sonnet 5.5, Claude Haiku 5.5, Gemini 4 Hydrogen and GPT-6 Luna, and take models out by choice. A model that drops out of the margin stays on the leaderboard with the SVGs it has; one we take out leaves the site, and its SVGs and votes stay in the record. Nobody can pay for a place either way.</p>
       <h3 id="tools">Generating with tools</h3>
       <p>Since 17 November 2026 every SVG is generated with tools instead of in one reply. Each model works in its own Linux sandbox with no network, through one tool, bash. It can render its SVG exactly as voters will see it and look at the picture, zoom in on any part, set versions side by side, write code that models the subject and generates the shapes, and change the file as often as it likes, all within the same budget for every model, now ${toolLimits.replies} replies and ${toolLimits.minutes / 60} hours. The file it hands in is its entry, and it has to be under 200 KB and pass the same checks as any SVG on the site. Each model gets one run per prompt.</p>
       <p>Before that, prompts added from 16 November 2026 on were asked with one plain request and the first answer was kept. Those SVGs are retired; in a matchup both SVGs were always made the same way.</p>
       <p>On 18 November 2026 the harness went to version 2. The request now asks each model to build its SVG with code wherever code does better than hand-written markup: the subject’s real structure, repeated detail, organic form, light and lettering. It also welcomes animation where the subject has motion of its own, as SVG animation that plays in the &lt;img&gt; tag, and a new command shows an animated SVG at several moments. The sandbox gained libraries for 3D solids, noise, boolean operations on curves and perceptual color, open-license typefaces to outline lettering in, the SVGO minifier, and commands to zoom in on an SVG, compare versions, see where its bytes go and shrink it. The budget went from 30 replies to 40. SVGs made before then were made with version 1, and every SVG’s log records the harness version, the sandbox image and the exact request it was sent.</p>
-      <p>Later the same day, after test runs, it went to version 3. The sandbox gained vb3d, a module that renders 3D models as shaded SVG with hidden surfaces removed and cast shadows, OpenCV, and a one-page guide in the working folder. The request now asks for the real thing’s measurements in the code, for the thing itself rather than a diagram of it (no arrows, axis lines or callouts unless the subject calls for them), for the subject before the setting, and for a close check of every part before handing in. On 29 November 2026 every Claude model and GPT-6.2 Sol had all their SVGs remade with version 3. The other OpenAI models are being remade the same way as subscription use allows, each SVG replacing the old one as it’s done. Our Gemini SVGs are version 1.</p>
+      <p>Later the same day, after test runs, it went to version 3. The sandbox gained vb3d, a module that renders 3D models as shaded SVG with hidden surfaces removed and cast shadows, OpenCV, and a one-page guide in the working folder. The request now asks for the real thing’s measurements in the code, for the thing itself rather than a diagram of it (no arrows, axis lines or callouts unless the subject calls for them), for the subject before the setting, and for a close check of every part before handing in. On 29 November 2026 every Claude model and GPT-6.2 Sol had all their SVGs remade with version 3. The other OpenAI models are being remade the same way as subscription use allows, each SVG replacing the old one as it’s done. Our Gemini 4 SVGs are version 1; Gemini Helium’s are version 4.</p>
       <p>On 12 December 2026 it went to version 4: the same request, tool and sandbox, with three hours in place of one. Time the model couldn’t use doesn’t count against it any more: the machine running the harness asleep, a request made again after a dropped connection, or a wait for a rate limit. Each log records any such time apart from the budget. A version 3 run of GPT-6.3 Astra had been cut off at reply 30 of 40 after the machine slept for ten hours partway through.</p>
       <h3 id="request">The request</h3>
       <p>Generating with tools, this is the whole of what each model is sent as its first message, with the prompt in place of the brackets:</p>
@@ -414,7 +417,7 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
       <p>SVGs made before 16 November 2026 were asked more briefly. Their logs keep the exact words each model was sent.</p>
       <pre class="request">${html(firstInstruction('[the prompt]'))}</pre>
       <h3 id="settings">Reasoning settings</h3>
-      <p>Each model is asked at the highest reasoning setting its API accepts, and a run on a subscription uses the same level. A mode an agent offers beyond that level, such as one that hands the work to extra subagents, isn’t a reasoning setting and isn’t used. The names differ by maker, so the top of one scale isn’t the top of another: Claude Fable 5.2, Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5, GPT-6 Astra, GPT-6.1 Sol, GPT-6.2 Sol, GPT-6.2 Astra, GPT-6.3 Astra, GPT-6 Luna and GPT-6.1 Terra go up to max; Gemini 4 Hydrogen to xhigh; Gemini 4 Carbon to high. Two models are asked below their top: Claude Opus 5.5 and Claude Sonnet 5.5. At max they ran past the 128K-token output limit before finishing most SVGs, so they are asked at xhigh, one step down. SVGs they made at max before the change keep that label.</p>
+      <p>Each model is asked at the highest reasoning setting its API accepts, and a run on a subscription uses the same level. A mode an agent offers beyond that level, such as one that hands the work to extra subagents, isn’t a reasoning setting and isn’t used. The names differ by maker, so the top of one scale isn’t the top of another: Claude Fable 5.2, Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5, GPT-6 Astra, GPT-6.1 Sol, GPT-6.2 Sol, GPT-6.2 Astra, GPT-6.3 Astra, GPT-6 Luna, GPT-6.1 Terra and Gemini Helium go up to max; Gemini 4 Hydrogen to xhigh; Gemini 4 Carbon to high. Two models are asked below their top: Claude Opus 5.5 and Claude Sonnet 5.5. At max they ran past the 128K-token output limit before finishing most SVGs, so they are asked at xhigh, one step down. SVGs they made at max before the change keep that label. Gemini Helium’s API takes max above xhigh; in our tests it thought about as long at either.</p>
 
       <h2 id="partners">Partners’ SVGs</h2>
       <p>Not every SVG is one we asked for ourselves. <a href="/partners">Partners</a> are people we approve to run our prompts with models they have access to, in an agent of their choosing, and send us the SVGs.</p>
@@ -424,7 +427,7 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
       </ul>
       <p>Each SVG is sent with its model. Before it joins the Battle Room we check that it answers the prompt it was entered for, that it’s consistent with what the named model produces, and that it’s the model’s unedited output. SVGs with scripts or anything loaded from outside the file are refused automatically, and so is anything over 200 KB unless we’ve looked at it and let it in by hand. A partner’s SVGs go live once we’ve looked through them, without waiting for the model’s whole set.</p>
       <p>An SVG made with <code>vectorbench draw</code> doesn’t rest on the partner’s word for its model. It is made on GitHub’s own runners, by <a href="https://github.com/vectorbench/vectorbench/blob/main/.github/workflows/draw.yml">our workflow</a> at a released version, on the partner’s API key, and GitHub signs the SVG together with a record of the run: the model and reasoning setting that were asked for, and the provider’s response IDs. We check that signature when the SVG is sent, and refuse one that was changed afterwards or signed by anything else. Its reveal links to the run. What the signature can’t show is how many times someone ran it before sending, and SVGs made on a subscription, on the partner’s own machine, still rest on our review alone.</p>
-      <p>A partner with early access can send SVGs from a model that isn’t out yet. They’re checked and voted on like any other, and count toward the same ranking. The model goes up as a stealth model: under a code name we give it, such as Cherry, marked “Stealth test model”, with no maker named.</p>
+      <p>A partner with early access can send SVGs from a model that isn’t out yet. They’re checked and voted on like any other, and count toward the same ranking. The model goes up as a stealth model: under a code name we give it, such as Cherry, marked “Stealth test model”, with no maker named. A lab can enter its own model the same way, free, in <a href="/independence#pilot">the codename pilot</a>.</p>
       <p>If a problem turns up later, we take the SVG out. The votes it had already received stay in the record.</p>
 
       <h3>SVGs from X posts</h3>
@@ -449,8 +452,8 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
       <h2>What the ranking is built on</h2>
       <p>The rating method isn’t ours. It follows published work, which you can check our numbers against:</p>
       <ul class="references">
-        <li><a href="https://github.com/lmarena/arena-rank" rel="noopener">arena-rank</a>, LM Arena’s open-source Bradley-Terry ranking, which our fit matches on scale and tie handling.</li>
-        <li><a href="https://lmsys.org/blog/2023-12-07-leaderboard/" rel="noopener">LMSYS on moving from online Elo to Bradley-Terry</a>, and why the order of votes shouldn’t matter.</li>
+        <li><a href="https://github.com/Arena-OSS/arena-rank" rel="noopener">arena-rank</a>, LM Arena’s open-source Bradley-Terry ranking, which our fit matches on scale and tie handling.</li>
+        <li><a href="https://www.lmsys.org/blog/2023-12-07-leaderboard/" rel="noopener">LMSYS on moving from online Elo to Bradley-Terry</a>, and why the order of votes shouldn’t matter.</li>
         <li><a href="https://doi.org/10.1214/aos/1079120141" rel="noopener">Hunter, “MM algorithms for generalized Bradley-Terry models”</a> (Annals of Statistics, 2004), the fitting procedure we use.</li>
       </ul>
 
@@ -490,7 +493,7 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
 
       <h2 id="not">What it doesn’t get</h2>
       <p>A sponsor has no effect on which SVGs are shown, how votes are counted, how models are rated, which models are run or which prompts are asked. It sees nothing about voters and gets no results ahead of anyone else. We may rank, and write about, a sponsor’s products and its competitors’ as we would anyone’s. <a href="/independence">The independence page</a> has the whole rule.</p>
-      <p>A lab whose model is on the leaderboard can’t be a sponsor. If a sponsor releases a model that we go on to rank, its sponsorship ends and the months it hasn’t used are refunded.</p>
+      <p>A lab whose model is on the leaderboard can’t be a sponsor. If a sponsor releases a model that we go on to rank, its sponsorship ends and the months it hasn’t used are refunded. A lab can give credits for its own models instead: <a href="/labs">what we ask labs for</a>.</p>
 
       <h2 id="audience">Who sees it</h2>
       <p>VectorBench is for people who follow new AI models and want to see which one generates the best SVGs. The site is young, and these are its numbers as of now, counted live.</p>
@@ -515,6 +518,48 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
       <p>Write to <a href="${contact}">${contact.replace('mailto:', '')}</a>. We send a one-page agreement that says what’s above, and an invoice for the term. You send the name and link to show. Either side can end it early, and the months not used are refunded.</p>
     </main>`;
   },
+
+  // The page the lab emails link to: what we ask a lab for, the free codename
+  // pilot, what a lab gets. Written for someone who clicked from a short
+  // email. The audience figures are filled in by src/sponsors.js from
+  // GET /api/audience, as on /sponsors; the pilot's terms come from
+  // scripts/content.mjs, the same words /independence#pilot shows.
+  labs: (site) => `
+    <main class="prose" id="main">
+      <h1>For labs</h1>
+      <p class="page-lede">VectorBench is a blind ranking of how well AI models generate SVG with code: every model gets the same ${prompts.length} prompts, the same request and the same sandbox. People vote between two models’ SVGs for the same prompt without seeing the names, and the votes alone set <a href="/leaderboard">the leaderboard</a>.</p>
+      <dl class="model-facts audience" id="audience-facts">
+        <div><dt>Votes counted, all time</dt><dd data-audience="votes">…</dd></div>
+        <div><dt>Votes in the last 7 days</dt><dd data-audience="weekVotes">…</dd></div>
+        <div><dt>Voters in the last 7 days</dt><dd data-audience="weekVoters">…</dd></div>
+        <div><dt>Page views in the last 7 days</dt><dd data-audience="weekViews">…</dd></div>
+      </dl>
+      <p class="hint">Counted live. <a href="/api/audience">The same numbers as JSON</a></p>
+
+      <h2 id="ask">What we ask for</h2>
+      <ul>
+        <li><strong>Credits for your own models.</strong> They pay for SVGs of your models and nothing else: the same request, the same sandbox and the same budget as every other model, as <a href="/method#runs">the method page</a> describes. Without them, a model we can’t run on our own subscriptions gets new SVGs only from partners.</li>
+        <li><strong>Access on or before launch day</strong>, so a new model’s SVGs are in the Battle Room the day it ships. Given before the release, it lets us generate ahead and put the SVGs live when the model is out.</li>
+      </ul>
+
+      <h2 id="pilot">The codename pilot</h2>
+      <p>A model that isn’t out yet can join the blind pool under a codename. It’s free, and the terms are the same for every lab:</p>
+      <ul>${codenameTerms.map((term) => `\n        <li>${term}</li>`).join('')}
+      </ul>
+
+      <h2 id="gets">What a lab gets</h2>
+      <ul>
+        <li><strong>Launch-day coverage.</strong> Its new model in the Battle Room and on the leaderboard from the day it ships, and in our posts from <a href="${site.social.x}" rel="noopener">@VectorBench</a> on X, as for any new model we have SVGs of.</li>
+        <li><strong>Per-prompt results for its models</strong>, as public aggregates: how each model does prompt by prompt and against each rival. What we send a lab, we publish for everyone, and it never says anything about a voter.</li>
+        <li><strong>Its name under <a href="/independence#paid">“Who has paid”</a></strong> when it gives credits, with what the credits paid for.</li>
+      </ul>
+
+      <h2 id="rating">None of it moves a rating</h2>
+      <p>Credits, early access and the pilot don’t buy a rating, a rank or a place in the lineup, or any say in which prompts are asked or which SVGs are shown. Ratings come only from blind votes. <a href="/independence">The independence page</a> has the whole rule.</p>
+
+      <h2 id="contact">Write to us</h2>
+      <p><a href="${site.contact}">${site.contact.replace('mailto:', '')}</a>. Say which you’re interested in: credits, launch-day access or the pilot.</p>
+    </main>`,
 
   // Who may pay and what for, who has, and what is open. The rule is the
   // owner's: money buys work or a labeled placement, never position. The
@@ -543,9 +588,13 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
       <h3>Sponsors</h3>
       <p>A company can sponsor VectorBench and be named for it. A sponsor is labeled as one wherever it appears. A lab whose model is on the leaderboard can’t be a sponsor. <a href="/sponsors">What a sponsor gets, and what it costs</a></p>
       <h3>Credits from labs</h3>
-      <p>A lab can give us credits for its own API, so its models can be run. Credits pay for SVGs and nothing else: the same request, the same sandbox and the same budget as every other model. A lab that gives credits is named below.</p>
-      <h3 id="tests">Tests before a release</h3>
-      <p>A lab can pay to have a model that isn’t out yet run on our prompts and voted on blind, under a codename, and get its results privately. This isn’t on offer yet. When it is, these rules hold:</p>
+      <p>A lab can give us credits for its own API, so its models can be run. Credits pay for SVGs and nothing else: the same request, the same sandbox and the same budget as every other model. A lab that gives credits is named below. <a href="/labs">What we ask labs for, and what they get</a></p>
+      <h3 id="pilot">The codename pilot</h3>
+      <p>A lab can enter a model that isn’t out yet in the blind pool under a codename. It’s free, and these rules hold:</p>
+      <ul>${codenameTerms.map((term) => `\n        <li>${term}</li>`).join('')}
+      </ul>
+      <h3 id="tests">Paid tests before a release</h3>
+      <p>Later, a lab may be able to pay to have a model that isn’t out yet run on our prompts and voted on blind, under a codename, and get its results privately. This isn’t on offer. If it ever is, these rules hold:</p>
       <ul>
         <li>One price, published on this page, the same for every lab.</li>
         <li>Votes on a codename model stay out of the public ratings until the model is released.</li>
@@ -574,7 +623,7 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
         <li><strong>The SVGs.</strong> Every SVG we made ourselves for the public prompts, as the model handed it in, dedicated to the public domain under CC0. An SVG someone else made is included only if they asked for that.${where(open.drawings, 'The SVG dataset')}</li>
         <li><strong>The votes.</strong> Published every month, a month behind, under CC BY 4.0: for each vote the two SVGs, the answer, the day and how long it took. Network data is never included, and each release replaces the voter IDs with new ones, so two releases can’t be joined to follow one voter.${where(open.votes, 'The votes dataset')}</li>
       </ul>
-      <p>A small set of prompts is kept back and never published, so that a test before a release can’t be prepared for. Those prompts aren’t used for the public ranking, and the SVGs made for them stay private too.</p>
+      <p>A small set of prompts is kept back and never published, so that a paid test before a release can’t be prepared for. Those prompts aren’t used for the public ranking, and the SVGs made for them stay private too. The codename pilot uses the public prompts.</p>
 
       <p>Questions go to <a href="${site.contact}">${site.contact.replace('mailto:', '')}</a>.</p>
     </main>`;
@@ -669,7 +718,7 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
 
       <h2>When we write to each other</h2>
       <p>If you email us, we keep the message so we can answer it. If we’ve written to you about SVGs you posted publicly, we keep your public handle, the post we wrote about and what we sent, so we don’t write twice.</p>
-      <p>If you sponsor VectorBench, or pay for a test or for analysis, we keep the names and addresses of the people we deal with, the agreement and the invoices, for as long as the law asks us to keep business records.</p>
+      <p>If you sponsor VectorBench, give it credits, enter a model in <a href="/labs#pilot">the codename pilot</a>, or pay for a test or for analysis, we keep the names and addresses of the people we deal with, and any agreement and invoices, for as long as the law asks us to keep business records.</p>
 
       <h2>Who else handles it</h2>
       <p>Cloudflare hosts the site, its database and its mail, so every request passes through its network and it keeps its own short-lived logs. The bot check on voting is Cloudflare Turnstile, which runs in your browser when the check is on. Nothing on our pages loads from X, Discord, Google or a model provider. If you sign in to send SVGs as a partner, Google or Discord handles the sign-in on its own pages, under its own privacy policy, and knows that you signed in to VectorBench.</p>
@@ -720,7 +769,7 @@ ${criteria.map((c) => `        <li><strong>${html(c.name)}.</strong> ${html(c.hi
 
       <h2>Sponsors and paid work</h2>
       <p>VectorBench may be supported by sponsors, and a sponsor is named as one wherever it appears. Sponsorship has no effect on which SVGs are shown, how votes are counted or how models are rated.</p>
-      <p>A sponsorship, a test before a release or a piece of paid analysis comes with its own written agreement, which says what is paid for. None of them changes these terms for anyone else, or what <a href="/independence">the independence page</a> says money can’t buy.</p>
+      <p>A sponsorship, a paid test before a release or a piece of paid analysis comes with its own written agreement, which says what is paid for. Credits from a lab and the free codename pilot follow <a href="/independence#who">the independence page</a>. None of them changes these terms for anyone else, or what <a href="/independence">the independence page</a> says money can’t buy.</p>
 
       <h2>Looking after the site</h2>
       <p>Don’t try to break the site, get around its limits, or collect its SVGs or votes in bulk through the API; <a href="/independence#open">the open data</a> is there for that. Don’t send anything unlawful, or anything built to harm the people who see it.</p>

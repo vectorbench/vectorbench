@@ -59,7 +59,9 @@ export function mountArena() {
   const judgeUndo = document.getElementById('judge-undo');
   const JUDGE_NOTE = judgeNote.textContent;
   let picks = {}; // criterion -> 'left' | 'right', for the pair on screen
-  let offered = []; // the criteria this pair can be judged on
+  // The criteria this pair can be judged on. Until the first pair is dealt,
+  // the ones the page shows anyway (scripts/pages.mjs).
+  let offered = judgeRows.filter((row) => !row.hidden).map((row) => row.dataset.criterion);
   let stored = {}; // the picks the server has for it
   let judged = null; // the matchup those belong to, once its vote is in
   let saving = 0;
@@ -346,7 +348,10 @@ export function mountArena() {
   async function deal() {
     if (state() === 'sending') return;
     saveJudge({ leaving: true });
-    resetJudge();
+    // The last pair's lines stay up, unanswered and switched off, while the
+    // next pair is dealt: emptying them would close the page up under the
+    // answers, and it would jump back down when the new pair's lines came.
+    resetJudge(offered);
     setState('loading');
     mark(null);
     names = null;

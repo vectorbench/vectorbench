@@ -64,12 +64,14 @@ export const keyOf = (model) => KEYS[model.via] ?? KEYS[model.via.split('-')[0]]
 export function open(model, { effort = model.effort, maxOutputTokens, text, tool, extraBody, key = process.env[keyOf(model)] }) {
   const preset = allPresets.find((p) => p.id === model.via);
   if (!preset || !styles[preset.style]) throw new Error(`The harness has no adapter for "${model.via}".`);
-  const { style, auth, label, id, via, ...options } = preset;
+  const { style, auth, label, id, via, effortIn, ...options } = preset;
+  // A Gemini model behind a chat gateway takes its thinking level in Google's own field, not `reasoning_effort`.
+  if (effortIn === 'google' && effort) options.extraBody = merge(options.extraBody ?? {}, { extra_body: { google: { thinking_config: { thinking_level: effort } } } });
   // A caller's fields go over the preset's, merged the way the adapters merge them into the request.
   if (extraBody) options.extraBody = merge(options.extraBody ?? {}, extraBody);
   return {
     route: { via: model.via, style, url: preset.url },
-    ...styles[style].open({ ...options, headers: authHeaders(auth, key, style), model: model.model, effort, maxOutputTokens, text, tool }),
+    ...styles[style].open({ ...options, headers: authHeaders(auth, key, style), model: model.model, effort: effortIn ? undefined : effort, maxOutputTokens, text, tool }),
   };
 }
 

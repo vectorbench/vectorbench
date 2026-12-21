@@ -9,6 +9,10 @@
 //   /sitemap.xml          the built sitemap plus the model pages
 //   /llms.txt             what the site is and the current standings, as Markdown
 //
+// The leaderboard's and each model's link-preview picture is drawn from the
+// same standings (worker/og.js); its address is written in here, with a
+// version that changes whenever what it shows does.
+//
 // Everything is string work on our own built markup (scripts/pages.mjs), so
 // it runs the same under `node --test`. Rows written here carry
 // `data-prerendered` on their table; the page's script takes that off when it
@@ -38,6 +42,14 @@ const count = (n) => Number(n).toLocaleString('en-US');
 const percent = (share) => `${Math.round(share * 100)}%`;
 const winRate = (wins, ties, votes) => (votes ? percent((wins + ties / 2) / votes) : '');
 const modelPath = (id) => `/models/${encodeURIComponent(id)}`;
+
+// Search results cut a description at about 155 characters.
+const DESCRIPTION_MAX = 155;
+
+/** The first of these that fits in a search result, or else the shortest. */
+function fit(...candidates) {
+  return candidates.find((text) => text.length <= DESCRIPTION_MAX) ?? candidates.reduce((a, b) => (b.length < a.length ? b : a));
+}
 
 /** "A", "A and B", "A, B and C". */
 function list(names) {
@@ -95,6 +107,67 @@ function beforeHeadEnd(html, markup) {
   return `${html.slice(0, at)}  ${markup}\n  ${html.slice(at)}`;
 }
 
+/** Sets a meta tag's content, adding the tag at the end of the head if the page has none. */
+function putMeta(html, attribute, name, content) {
+  if (META(attribute, name).test(html)) return setMeta(html, attribute, name, content);
+  return beforeHeadEnd(html, `<meta ${attribute}="${name}" content="${escapeHtml(content)}">`);
+}
+
+/* Link-preview pictures -------------------------------------------------- */
+
+/**
+ * What the link-preview picture of a model's page (`model`) or of the
+ * leaderboard (no `model`) shows: names, a rank and a rating, never a
+ * drawing (that would tell which model drew it). worker/og.js draws it;
+ * null when there is nothing to show (no model is ranked yet).
+ */
+export function cardOf(data, model = null) {
+  const ranked = data.models.filter((m) => !m.provisional);
+  const who = (m) => ({ name: m.name, provider: m.provider || null, prerelease: Boolean(m.prerelease) });
+  if (model) {
+    return { kind: 'model', id: model.id, ...who(model), rank: model.provisional ? null : model.rank, of: ranked.length, rating: Math.round(model.rating) };
+  }
+  const leaders = ranked.filter((m) => m.rank === 1);
+  if (!leaders.length) return null;
+  return { kind: 'leaderboard', leaders: leaders.map(who), rating: Math.round(Math.max(...leaders.map((m) => m.rating))), of: ranked.length };
+}
+
+/** A short hash of what a card shows (FNV-1a), so its address changes when the picture does. */
+function cardVersion(card) {
+  let hash = 0x811c9dc5;
+  for (const char of JSON.stringify(card)) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
+  return (hash >>> 0).toString(36);
+}
+
+/**
+ * The card's address, from the site's root. The version is for link
+ * previews, which keep a picture by its address for days: the picture
+ * itself is always the current one (worker/og.js).
+ */
+export const cardPath = (card) =>
+  `${card.kind === 'model' ? `/api/og/models/${encodeURIComponent(card.id)}` : '/api/og/leaderboard'}.png?v=${cardVersion(card)}`;
+
+/** The card's words, for og:image:alt. */
+export function cardAlt(card) {
+  if (card.kind === 'leaderboard') {
+    const names = list(card.leaders.map((m) => m.name));
+    const lead = card.leaders.length === 1 ? `${names} leads` : `${names} share the lead among`;
+    return `${lead} ${count(card.of)} AI models on ${site.name}’s blind AI SVG leaderboard, rated ${count(card.rating)}`;
+  }
+  return card.rank
+    ? `${card.name} is rank ${card.rank} of ${count(card.of)} on ${site.name}’s blind AI SVG leaderboard, rated ${count(card.rating)}`
+    : `${card.name} on ${site.name}’s blind AI SVG leaderboard: rated ${count(card.rating)}, not ranked yet`;
+}
+
+/** Points the page's link-preview picture at the card. */
+function withCard(html, card) {
+  if (!card) return html;
+  const image = SITE + cardPath(card);
+  let page = putMeta(html, 'property', 'og:image', image);
+  page = putMeta(page, 'property', 'og:image:alt', cardAlt(card));
+  return putMeta(page, 'name', 'twitter:image', image);
+}
+
 /* Standings rows --------------------------------------------------------- */
 
 // A model that isn't released yet: src/tip.js shows the note on hover, focus or tap.
@@ -146,7 +219,8 @@ function leaderboardDescription(data) {
         ? `${leaders[0]} leads`
         : `${leaders[0]} leads ${count(ranked.length)} AI models`
       : `${list(leaders)} share the lead among ${count(ranked.length)} AI models`;
-  return `${lead} on VectorBench’s blind SVG generation leaderboard, from ${count(data.votes)} votes. Ratings with 95% intervals, updated as votes arrive.`;
+  const board = `${lead} on VectorBench’s blind AI SVG leaderboard, from ${count(data.votes)} votes`;
+  return fit(`${board}, with 95% intervals, updated live.`, `${board}.`);
 }
 
 const ORGANIZATION = { '@type': 'Organization', name: site.name, url: `${SITE}/` };
@@ -164,6 +238,8 @@ function leaderboardData(data) {
         creator: ORGANIZATION,
         ...(data.updatedAt ? { dateModified: data.updatedAt } : {}),
         isAccessibleForFree: true,
+        // The votes it is fitted from are published under CC BY 4.0 (/independence).
+        license: 'https://creativecommons.org/licenses/by/4.0/',
         measurementTechnique:
           'Blind pairwise votes between two models’ SVGs for the same prompt, fitted with a Bradley-Terry model and reported on the Elo scale. 95% intervals come from bootstrapping the votes.',
         variableMeasured: ['Rating (Bradley-Terry, Elo scale)', '95% interval of the rating', 'Rank', 'Votes', 'Win rate'],
@@ -187,6 +263,7 @@ function leaderboardPage(html, data) {
     page = setMeta(page, 'property', 'og:description', description);
     page = setMeta(page, 'name', 'twitter:description', description);
   }
+  page = withCard(page, cardOf(data));
   return beforeHeadEnd(page, jsonLd(leaderboardData(data)));
 }
 
@@ -220,13 +297,21 @@ function modelPage(html, data, model, record) {
   const name = model.name;
   const maker = model.provider || null;
   const url = SITE + modelPath(model.id);
-  const title = `${name} SVG generation rating | ${site.name}`;
+  const title = `${name} SVG benchmark rating | ${site.name}`;
   const rating = count(Math.round(model.rating));
   const position = model.provisional ? null : `${model.rank} of ${ranked.length}`;
 
+  const who = `${name}${maker ? ` (${maker})` : ''}`;
   const description = model.provisional
-    ? `${name}${maker ? ` (${maker})` : ''} has ${count(model.votes)} votes so far on VectorBench’s blind leaderboard of AI SVG generation. A model is ranked once it has ${data.provisionalBelow}.`
-    : `${name}${maker ? ` (${maker})` : ''} is rank ${position} on VectorBench’s blind leaderboard of AI SVG generation: a rating of ${rating} from ${count(model.votes)} votes, and its record against every other model.`;
+    ? fit(
+        `${who} has ${count(model.votes)} votes so far on VectorBench’s blind AI SVG leaderboard. A model is ranked once it has ${data.provisionalBelow}.`,
+        `${who} has ${count(model.votes)} votes so far on VectorBench’s blind AI SVG leaderboard.`,
+      )
+    : fit(
+        `${who} is rank ${position} on VectorBench’s blind AI SVG leaderboard: rated ${rating} from ${count(model.votes)} votes, and its head-to-head record.`,
+        `${who} is rank ${position} on VectorBench’s blind AI SVG leaderboard: rated ${rating} from ${count(model.votes)} votes.`,
+        `${name} is rank ${position} on VectorBench’s blind AI SVG leaderboard, rated ${rating}.`,
+      );
   const lede = model.provisional
     ? `${name}${maker ? `, from ${maker},` : ''} has ${count(model.votes)} votes so far on VectorBench. A model is ranked once it has ${data.provisionalBelow}.`
     : `${name}${maker ? `, from ${maker},` : ''} is rank ${position} on VectorBench, where people compare two AI models’ SVGs for the same prompt without knowing which model made which.`;
@@ -258,6 +343,7 @@ function modelPage(html, data, model, record) {
   page = setMeta(page, 'property', 'og:description', description);
   page = setMeta(page, 'name', 'twitter:title', title);
   page = setMeta(page, 'name', 'twitter:description', description);
+  page = withCard(page, cardOf(data, model));
   page = page
     .replace(/[ \t]*<meta name="robots" content="[^"]*">\n?/g, '')
     .replace(/[ \t]*<link rel="canonical" href="[^"]*">\n?/g, '')
@@ -292,7 +378,7 @@ function modelPage(html, data, model, record) {
   };
   page = beforeHeadEnd(
     page,
-    `<link rel="canonical" href="${escapeHtml(url)}">\n    <meta property="og:url" content="${escapeHtml(url)}">\n    ${jsonLd(structured)}`,
+    `<link rel="canonical" href="${escapeHtml(url)}">\n    <meta name="robots" content="max-image-preview:large">\n    <meta property="og:url" content="${escapeHtml(url)}">\n    ${jsonLd(structured)}`,
   );
 
   page = fill(page, 'model-name', model.prerelease ? `<span tabindex="0"${PRERELEASE_TIP}>${escapeHtml(name)}</span>` : escapeHtml(name));
@@ -385,6 +471,7 @@ function llmsText(data) {
     '',
     `- [Independence](${SITE}/independence): ${describe('independence')}`,
     `- [Sponsors](${SITE}/sponsors): ${describe('sponsors')}`,
+    `- [For labs](${SITE}/labs): ${describe('labs')}`,
     `- [Privacy](${SITE}/privacy): ${describe('privacy')}`,
     `- [Terms](${SITE}/terms): ${describe('terms')}`,
     '',
@@ -432,7 +519,7 @@ const MEMO_MS = 10_000;
 const memo = new WeakMap();
 
 /** The standings if they are public and there are any, else null. */
-async function openStandings(env, standings) {
+export async function openStandings(env, standings) {
   let held = memo.get(env);
   if (!held || Date.now() - held.at > MEMO_MS) {
     held = { at: Date.now(), data: standings(env) };
